@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js build outputs
+.next/
+out/
+build/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+secrets/
+*.pem
+*.key
+
+# TypeScript & caches
+tsconfig.tsbuildinfo
+.eslintcache
+coverage/
+
+# OS & editors
+.DS_Store
+Thumbs.db

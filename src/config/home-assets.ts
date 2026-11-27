@@ -1,0 +1,151 @@
+export const BRAND_ASSETS = {
+  logo: {
+    principal: "/brand/logo/svg/logo-principal.svg",
+    principalComAssinatura: "/brand/logo/svg/logo-principal-com-assinatura.svg",
+    sobreFundoEscuro: "/brand/logo/svg/logo-sobre-fundo-escuro.svg",
+    sobreFundoRoxo: "/brand/logo/svg/logo-sobre-fundo-roxo.svg",
+    branca: "/brand/logo/svg/logo-branca.svg",
+    brancaComAssinatura: "/brand/logo/svg/logo-branca-com-assinatura.svg",
+    azulNoite: "/brand/logo/svg/logo-azul-noite.svg",
+    preta: "/brand/logo/svg/logo-preta.svg",
+  },
+  simbolo: {
+    colorido: "/brand/simbolo/svg/simbolo-colorido.svg",
+    roxo: "/brand/simbolo/svg/simbolo-roxo.svg",
+    laranja: "/brand/simbolo/svg/simbolo-laranja.svg",
+    branco: "/brand/simbolo/svg/simbolo-branco.svg",
+    iconeAppClaro: "/brand/simbolo/svg/icone-app-claro.svg",
+    iconeAppNavy: "/brand/simbolo/svg/icone-app-navy.svg",
+    iconeAppRoxo: "/brand/simbolo/svg/icone-app-roxo.svg",
+  },
+} as const;
+
+export const HOME_ASSETS = {
+  hero: {
+    topBarDesktop: "/assets/home/hero/faixa-topo-desktop-background.webp",
+    topBarMobile: "/assets/home/hero/faixa-topo-mobile-background.webp",
+    desktop: "/assets/home/hero/hero-desktop-background.webp",
+    tablet: "/assets/home/hero/hero-tablet-background.webp",
+    mobile: "/assets/home/hero/hero-mobile-background.webp",
+  },
+  beneficios: {
+    frete: "/assets/home/beneficios/frete.svg",
+    pagamento: "/assets/home/beneficios/pagamento.svg",
+    garantia: "/assets/home/beneficios/garantia.svg",
+    suporte: "/assets/home/beneficios/suporte.svg",
+    parcelamento: "/assets/home/beneficios/parcelamento.svg",
+    trocas: "/assets/home/beneficios/trocas.svg",
+    email: "/assets/home/beneficios/email.svg",
+    categorias: "/assets/home/beneficios/categorias.svg",
+  },
+  categorias: [
+    {
+      slug: "casa-e-decoracao",
+      label: "Casa e Decoração",
+      image: "/assets/home/categorias/casa-decoracao-produto.webp",
+      isAllCategories: false,
+    },
+    {
+      slug: "cozinha",
+      label: "Cozinha",
+      image: "/assets/home/categorias/cozinha-produto.webp",
+      isAllCategories: false,
+    },
+    {
+      slug: "organizacao",
+      label: "Organização",
+      image: "/assets/home/categorias/organizacao-produto.webp",
+      isAllCategories: false,
+    },
+    {
+      slug: "eletronicos",
+      label: "Eletrônicos",
+      image: "/assets/home/categorias/eletronicos-produto.webp",
+      isAllCategories: false,
+    },
+    {
+      slug: "beleza-e-cuidados",
+      label: "Beleza e Cuidados",
+      image: "/assets/home/categorias/beleza-cuidados-produto.webp",
+      isAllCategories: false,
+    },
+    {
+      slug: "pet",
+      label: "Pet",
+      image: "/assets/home/categorias/pet-produto.webp",
+      isAllCategories: false,
+    },
+    {
+      slug: "esporte-e-lazer",
+      label: "Esporte e Lazer",
+      image: "/assets/home/categorias/esporte-lazer-produto.webp",
+      isAllCategories: false,
+    },
+    {
+      slug: "todas-as-categorias",
+      label: "Mais Categorias",
+      image: "/assets/home/beneficios/categorias.svg",
+      isAllCategories: true,
+    },
+  ],
+  bannersDuplos: {
+    casaDecoracao: {
+      slug: "casa-e-decoracao",
+      title: "Casa e Decoração",
+      subtitle: "Estilo, conforto e praticidade para o seu dia a dia.",
+      ctaLabel: "Ver produtos",
+      desktop: "/assets/home/banners-duplos/casa-decoracao-desktop-background.webp",
+      mobile: "/assets/home/banners-duplos/casa-decoracao-mobile-background.webp",
+    },
+    eletronicos: {
+      slug: "eletronicos",
+      title: "Eletrônicos",
+      subtitle: "Tecnologia que facilita a sua rotina.",
+      ctaLabel: "Ver produtos",
+      desktop: "/assets/home/banners-duplos/eletronicos-desktop-background.webp",
+      mobile: "/assets/home/banners-duplos/eletronicos-mobile-background.webp",
+    },
+  },
+  ofertas: {
+    desktop: "/assets/home/ofertas/ofertas-do-dia-desktop-background.webp",
+    mobile: "/assets/home/ofertas/ofertas-do-dia-mobile-background.webp",
+  },
+  colecoes: [
+    {
+      slug: "cozinha-completa",
+      title: "Cozinha Completa",
+      subtitle: "Tudo para preparar as melhores receitas.",
+      desktop: "/assets/home/colecoes/cozinha-completa-desktop-background.webp",
+      mobile: "/assets/home/colecoes/cozinha-completa-mobile-background.webp",
+    },
+    {
+      slug: "organizacao",
+      title: "Organização",
+      subtitle: "Ambientes mais práticos e funcionais.",
+      desktop: "/assets/home/colecoes/organizacao-desktop-background.webp",
+      mobile: "/assets/home/colecoes/organizacao-mobile-background.webp",
+    },
+    {
+      slug: "pet-shop",
+      title: "Pet Shop",
+      subtitle: "Conforto e bem-estar para o seu pet.",
+      desktop: "/assets/home/colecoes/pet-shop-desktop-background.webp",
+      mobile: "/assets/home/colecoes/pet-shop-mobile-background.webp",
+    },
+    {
+      slug: "tecnologia",
+      title: "Tecnologia",
+      subtitle: "Eletrônicos selecionados para o seu dia a dia.",
+      desktop: "/assets/home/colecoes/tecnologia-desktop-background.webp",
+      mobile: "/assets/home/colecoes/tecnologia-mobile-background.webp",
+    },
+  ],
+  newsletter: {
+    desktop: "/assets/home/newsletter/newsletter-desktop-background.webp",
+    mobile: "/assets/home/newsletter/newsletter-mobile-background.webp",
+  },
+  footer: {
+    desktop: "/assets/home/footer/footer-desktop-background.webp",
+    mobile: "/assets/home/footer/footer-mobile-background.webp",
+  },
+} as const;

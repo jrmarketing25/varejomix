@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+/* VarejoMix | identidade congelada com base na homepage aprovada */
+:root {
+  --vm-purple: #6A00FF;
+  --vm-orange: #FF7A00;
+  --vm-navy: #0B0F2D;
+  --vm-surface: #F5F6FA;
+  --vm-white: #FFFFFF;
+  --vm-font-display: var(--font-poppins), "Poppins", "Inter", sans-serif;
+  --vm-font-body: var(--font-inter), "Inter", sans-serif;
+  --vm-gradient-hero: linear-gradient(115deg, #25104A 0%, #6A00FF 100%);
+  --vm-radius-card: 14px;
+  --vm-radius-button: 10px;
+  --vm-text-primary: #0B0F2D;
+  --vm-text-on-dark: #FFFFFF;
+}
+
+@theme inline {
+  --color-vm-purple: #6A00FF;
+  --color-vm-orange: #FF7A00;
+  --color-vm-navy: #0B0F2D;
+  --color-vm-surface: #F5F6FA;
+  --color-vm-white: #FFFFFF;
+  --font-display: var(--font-poppins), "Poppins", sans-serif;
+  --font-sans: var(--font-inter), "Inter", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--vm-white);
+  color: var(--vm-text-primary);
+  font-family: var(--vm-font-body);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--vm-font-display);
+}

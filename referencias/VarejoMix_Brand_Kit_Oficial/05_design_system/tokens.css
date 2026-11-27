@@ -1,0 +1,16 @@
+/* VarejoMix | identidade congelada com base na homepage aprovada */
+:root {
+  --vm-purple: #6A00FF;
+  --vm-orange: #FF7A00;
+  --vm-navy: #0B0F2D;
+  --vm-surface: #F5F6FA;
+  --vm-white: #FFFFFF;
+  --vm-font-display: 'Poppins', 'Inter', sans-serif;
+  --vm-font-body: 'Inter', sans-serif;
+  --vm-gradient-hero: linear-gradient(115deg, #25104A 0%, #6A00FF 100%);
+  --vm-radius-card: 14px;
+  --vm-radius-button: 10px;
+  --vm-text-primary: #0B0F2D;
+  --vm-text-on-dark: #FFFFFF;
+}
+/* CTA laranja / roxo estrutural: manter o mockup como fonte visual da verdade. */

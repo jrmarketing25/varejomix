@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Heart, ShoppingCart, Star } from "lucide-react";
 import { formatBrlFromCents } from "@/lib/format";
 import type { HomeProductCard } from "@/types/catalog";
@@ -27,11 +28,13 @@ export function ProductCard({
     return (
       <article className="flex items-center gap-3.5 rounded-[14px] border border-[#ECEDF4] bg-white p-3.5 shadow-[0_2px_10px_rgba(11,15,45,0.03)] hover:border-[#6A00FF]/35 transition-colors">
         <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[10px] bg-[#F5F6FA]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <Image
             src={product.imageUrl}
             alt={product.name}
-            className="h-full w-full object-contain p-1.5"
+            fill
+            sizes="96px"
+            loading="lazy"
+            className="object-contain p-1.5"
           />
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-between">
@@ -86,12 +89,14 @@ export function ProductCard({
         </span>
       </div>
 
-      <div className="my-3 flex h-40 w-full items-center justify-center overflow-hidden rounded-[10px] bg-[#F5F6FA]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+      <div className="relative my-3 h-40 w-full overflow-hidden rounded-[10px] bg-[#F5F6FA]">
+        <Image
           src={product.imageUrl}
           alt={product.name}
-          className="h-full w-full object-contain p-2"
+          fill
+          sizes="(min-width: 1024px) 18vw, (min-width: 640px) 30vw, 85vw"
+          loading="lazy"
+          className="object-contain p-2"
         />
       </div>
 

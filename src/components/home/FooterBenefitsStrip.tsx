@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { HOME_ASSETS } from "@/config/home-assets";
 import { Container } from "@/components/ui/Container";
 import type { HomeBenefitItem } from "@/types/home";
@@ -45,12 +46,12 @@ export function FooterBenefitsStrip() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
           {SECONDARY_BENEFITS.map((item) => (
             <div key={item.id} className="flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src={item.iconSrc}
                 alt=""
                 width={28}
                 height={28}
+                unoptimized
                 aria-hidden="true"
                 className="h-7 w-7 shrink-0"
               />

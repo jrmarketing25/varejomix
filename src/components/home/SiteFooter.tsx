@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { ShieldCheck } from "lucide-react";
 import { BRAND_ASSETS, HOME_ASSETS } from "@/config/home-assets";
 import { Container } from "@/components/ui/Container";
@@ -31,6 +32,10 @@ export function SiteFooter() {
         <img
           src={HOME_ASSETS.footer.mobile}
           alt=""
+          width={1920}
+          height={650}
+          loading="lazy"
+          decoding="async"
           aria-hidden="true"
           className="h-full w-full object-cover"
         />
@@ -40,12 +45,12 @@ export function SiteFooter() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8">
           {/* Coluna 1: Marca */}
           <div className="lg:col-span-4 space-y-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image
               src={BRAND_ASSETS.logo.sobreFundoEscuro}
               alt="VarejoMix — Utilidades, Variedades e Muito Mais"
               width={210}
               height={46}
+              unoptimized
               className="h-10 w-auto object-contain"
             />
             <p className="text-xs font-semibold text-white/90">
@@ -67,7 +72,7 @@ export function SiteFooter() {
                 <li key={item.label}>
                   <a
                     href={item.href}
-                    className="hover:text-white transition-colors"
+                    className="inline-block rounded py-0.5 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7A00]"
                   >
                     {item.label}
                   </a>
@@ -86,7 +91,7 @@ export function SiteFooter() {
                 <li key={item.label}>
                   <a
                     href={item.href}
-                    className="hover:text-white transition-colors"
+                    className="inline-block rounded py-0.5 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7A00]"
                   >
                     {item.label}
                   </a>
@@ -105,7 +110,7 @@ export function SiteFooter() {
                 <li key={cat.slug}>
                   <a
                     href={`#categoria-${cat.slug}`}
-                    className="hover:text-white transition-colors"
+                    className="inline-block rounded py-0.5 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF7A00]"
                   >
                     {cat.label}
                   </a>

@@ -22,7 +22,7 @@ export function SpecialCollectionsSection() {
             <a
               key={collection.slug}
               href={`#colecao-${collection.slug}`}
-              className="group relative overflow-hidden rounded-[14px] min-h-[168px] flex flex-col justify-between bg-[#0B0F2D] p-5 text-white hover:shadow-md transition-shadow"
+              className="group relative overflow-hidden rounded-[14px] min-h-[168px] flex flex-col justify-between bg-[#0B0F2D] p-5 text-white hover:shadow-md transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
             >
               <picture className="absolute inset-0 h-full w-full pointer-events-none">
                 <source
@@ -32,7 +32,11 @@ export function SpecialCollectionsSection() {
                 <img
                   src={collection.mobile}
                   alt={collection.title}
-                  className="h-full w-full object-cover object-right group-hover:scale-105 transition-transform duration-300"
+                  width={900}
+                  height={320}
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover object-right scale-[1.03] group-hover:scale-[1.08] transition-transform duration-300"
                 />
               </picture>
 

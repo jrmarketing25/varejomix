@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { HOME_ASSETS } from "@/config/home-assets";
 import { Container } from "@/components/ui/Container";
 import type { HomeBenefitItem } from "@/types/home";
@@ -39,12 +40,12 @@ export function BenefitsStrip() {
               key={item.id}
               className="flex items-center gap-3.5 px-5 py-4"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <Image
                 src={item.iconSrc}
                 alt=""
                 width={32}
                 height={32}
+                unoptimized
                 aria-hidden="true"
                 className="h-8 w-8 shrink-0"
               />

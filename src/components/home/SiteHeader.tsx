@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Heart, Menu, Search, ShoppingCart, User, X } from "lucide-react";
 import { BRAND_ASSETS, HOME_ASSETS } from "@/config/home-assets";
@@ -23,6 +24,20 @@ export function SiteHeader() {
   const [query, setQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeNotice, setActiveNotice] = useState<HeaderNotice>(null);
+
+  useEffect(() => {
+    if (!mobileMenuOpen && !activeNotice) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+        setActiveNotice(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuOpen, activeNotice]);
 
   const toggleNotice = (notice: Exclude<HeaderNotice, null>) => {
     setActiveNotice((prev) => (prev === notice ? null : notice));
@@ -48,7 +63,7 @@ export function SiteHeader() {
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-departments-drawer"
             aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] border border-[#E5E7F0] text-[#0B0F2D] lg:hidden shrink-0 hover:bg-[#F5F6FA] transition-colors"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[10px] border border-[#E5E7F0] text-[#0B0F2D] lg:hidden shrink-0 hover:bg-[#F5F6FA] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
           >
             {mobileMenuOpen ? (
               <X className="h-5 w-5" aria-hidden="true" />
@@ -61,14 +76,15 @@ export function SiteHeader() {
           <Link
             href="/"
             aria-label="VarejoMix — Página inicial"
-            className="shrink-0 flex items-center"
+            className="shrink-0 flex items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <Image
               src={BRAND_ASSETS.logo.principal}
               alt="VarejoMix"
               width={190}
               height={36}
+              priority
+              unoptimized
               className="h-8 sm:h-9 w-auto object-contain"
             />
           </Link>
@@ -91,18 +107,18 @@ export function SiteHeader() {
             <button
               type="submit"
               aria-label="Buscar"
-              className="flex h-10 w-12 shrink-0 items-center justify-center bg-[#6A00FF] text-white hover:bg-[#5800d6] transition-colors cursor-pointer"
+              className="flex h-10 w-12 shrink-0 items-center justify-center bg-[#6A00FF] text-white hover:bg-[#5800d6] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
             </button>
           </form>
 
           {/* Ações à direita */}
-          <div className="flex items-center gap-2 sm:gap-4 lg:gap-6 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-4 lg:gap-6 shrink-0">
             <button
               type="button"
               onClick={() => toggleNotice("account")}
-              className="flex items-center gap-2 text-left text-[#0B0F2D] hover:text-[#6A00FF] transition-colors cursor-pointer"
+              className="flex min-h-11 min-w-11 sm:min-w-0 items-center justify-center gap-2 rounded-[10px] px-1.5 text-left text-[#0B0F2D] hover:text-[#6A00FF] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
               aria-label="Minha conta: Login ou Cadastro"
             >
               <User className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -115,7 +131,7 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => toggleNotice("favorites")}
-              className="hidden sm:flex items-center gap-1.5 text-sm font-medium text-[#0B0F2D] hover:text-[#6A00FF] transition-colors cursor-pointer"
+              className="hidden sm:flex min-h-11 items-center gap-1.5 rounded-[10px] px-1.5 text-sm font-medium text-[#0B0F2D] hover:text-[#6A00FF] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
               aria-label="Favoritos"
             >
               <Heart className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -125,7 +141,7 @@ export function SiteHeader() {
             <button
               type="button"
               onClick={() => toggleNotice("cart")}
-              className="relative flex items-center gap-1.5 text-sm font-medium text-[#0B0F2D] hover:text-[#6A00FF] transition-colors cursor-pointer pr-1"
+              className="relative flex min-h-11 min-w-11 sm:min-w-0 items-center justify-center gap-1.5 rounded-[10px] px-1.5 text-sm font-medium text-[#0B0F2D] hover:text-[#6A00FF] transition-colors cursor-pointer"
               aria-label="Carrinho com 0 itens"
             >
               <div className="relative">
@@ -152,12 +168,12 @@ export function SiteHeader() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Busque por produtos, marcas ou categorias..."
             aria-label="Busque por produtos, marcas ou categorias"
-            className="w-full bg-transparent px-3.5 py-2 text-sm text-[#0B0F2D] placeholder:text-[#646B84] focus:outline-none"
+            className="w-full min-h-11 bg-transparent px-3.5 py-2 text-sm text-[#0B0F2D] placeholder:text-[#646B84] focus:outline-none"
           />
           <button
             type="submit"
             aria-label="Buscar"
-            className="flex h-9 w-11 shrink-0 items-center justify-center bg-[#6A00FF] text-white hover:bg-[#5800d6] transition-colors"
+            className="flex h-11 w-12 shrink-0 items-center justify-center bg-[#6A00FF] text-white hover:bg-[#5800d6] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-white"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -174,7 +190,7 @@ export function SiteHeader() {
               type="button"
               onClick={() => setActiveNotice(null)}
               aria-label="Fechar aviso"
-              className="text-[#59607A] hover:text-[#0B0F2D] shrink-0 cursor-pointer"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-[#59607A] hover:text-[#0B0F2D] shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -197,7 +213,7 @@ export function SiteHeader() {
                   setMobileMenuOpen(false);
                   setActiveNotice("account");
                 }}
-                className="flex items-center justify-center gap-2 rounded-[10px] bg-[#F5F6FA] px-3 py-2 text-xs font-semibold text-[#0B0F2D]"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[#F5F6FA] px-3 py-2 text-xs font-semibold text-[#0B0F2D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
               >
                 <User className="h-4 w-4 text-[#6A00FF]" aria-hidden="true" />
                 Entrar / Cadastrar
@@ -208,7 +224,7 @@ export function SiteHeader() {
                   setMobileMenuOpen(false);
                   setActiveNotice("favorites");
                 }}
-                className="flex items-center justify-center gap-2 rounded-[10px] bg-[#F5F6FA] px-3 py-2 text-xs font-semibold text-[#0B0F2D]"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[#F5F6FA] px-3 py-2 text-xs font-semibold text-[#0B0F2D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
               >
                 <Heart className="h-4 w-4 text-[#6A00FF]" aria-hidden="true" />
                 Favoritos
@@ -224,7 +240,7 @@ export function SiteHeader() {
                     <a
                       href={`#categoria-${dept.slug}`}
                       onClick={() => setMobileMenuOpen(false)}
-                      className="block rounded-lg px-2.5 py-2 font-medium text-[#0B0F2D] hover:bg-[#F5F6FA] hover:text-[#6A00FF]"
+                      className="flex min-h-11 items-center rounded-lg px-2.5 py-2 font-medium text-[#0B0F2D] hover:bg-[#F5F6FA] hover:text-[#6A00FF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
                     >
                       {dept.label}
                     </a>
@@ -234,7 +250,7 @@ export function SiteHeader() {
                   <a
                     href="#ofertas-do-dia"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block rounded-lg px-2.5 py-2 font-semibold text-[#FF7A00] hover:bg-[#F5F6FA]"
+                    className="flex min-h-11 items-center rounded-lg px-2.5 py-2 font-semibold text-[#FF7A00] hover:bg-[#F5F6FA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6A00FF]"
                   >
                     Mais Ofertas
                   </a>

@@ -47,6 +47,10 @@ export function NewsletterSection() {
             <img
               src={HOME_ASSETS.newsletter.mobile}
               alt=""
+              width={1920}
+              height={210}
+              loading="lazy"
+              decoding="async"
               aria-hidden="true"
               className="h-full w-full object-cover"
             />
@@ -88,11 +92,11 @@ export function NewsletterSection() {
                     if (feedback) setFeedback(null);
                   }}
                   placeholder="Informe seu e-mail"
-                  className="w-full flex-1 rounded-[10px] bg-white px-4 py-3 text-sm text-[#0B0F2D] placeholder:text-[#646B84] focus:outline-none focus:ring-2 focus:ring-[#FF7A00]"
+                  className="w-full min-h-11 flex-1 rounded-[10px] bg-white px-4 py-3 text-sm text-[#0B0F2D] placeholder:text-[#646B84] focus:outline-none focus:ring-2 focus:ring-[#FF7A00]"
                 />
                 <button
                   type="submit"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[10px] bg-[#FF7A00] px-6 py-3 text-sm font-bold text-white hover:bg-[#e56d00] transition-colors cursor-pointer"
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[10px] bg-[#FF7A00] px-6 py-3 text-sm font-bold text-white hover:bg-[#e56d00] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <span>Quero receber</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />

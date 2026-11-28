@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# VarejoMix V2 — Modelo de backup criptografado off-VPS (NÃO contém credenciais)
+# Instalar em /opt/varejomix-v2/scripts/backup-offsite.sh (chmod 700, dono root:root)
+# Requer na VPS: docker, gpg (chave pública importada) e rclone (/etc/varejomix-backup/rclone.conf).
+
+set -euo pipefail
+umask 077
+
+TARGET_CONTAINER="hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db"
+DB_NAME="postgres"
+DB_USER="postgres"
+BACKUP_DIR="/opt/varejomix-v2/backups"
+RCLONE_CONFIG="/etc/varejomix-backup/rclone.conf"
+RCLONE_REMOTE="${RCLONE_REMOTE:-varejomix-offsite:varejomix-backups/postgres-15}"
+GPG_RECIPIENT="${GPG_RECIPIENT:?Defina GPG_RECIPIENT com o fingerprint da chave publica de backup}"
+
+TS="$(date -u +%Y%m%d_%H%M%SZ)"
+BASE_NAME="varejomix_${TS}"
+RAW_DUMP="${BACKUP_DIR}/${BASE_NAME}.dump"
+ENC_DUMP="${RAW_DUMP}.gpg"
+SHA_FILE="${ENC_DUMP}.sha256"
+
+cleanup() {
+  # Remove imediatamente o dump em texto claro caso exista
+  rm -f "${RAW_DUMP}"
+}
+trap cleanup EXIT
+
+mkdir -p "${BACKUP_DIR}"
+chmod 700 "${BACKUP_DIR}"
+
+# 1. Confirmar contêiner alvo saudável (nunca tocar no segundo stack)
+STATUS="$(docker inspect -f '{{.State.Status}}|{{.State.Health.Status}}' "${TARGET_CONTAINER}")"
+if [ "${STATUS}" != "running|healthy" ]; then
+  echo "ERRO: conteiner ${TARGET_CONTAINER} fora do estado esperado (${STATUS})." >&2
+  exit 1
+fi
+
+# 2. Dump consistente (-Fc)
+docker exec "${TARGET_CONTAINER}" pg_dump -U "${DB_USER}" -d "${DB_NAME}" -Fc > "${RAW_DUMP}"
+chmod 600 "${RAW_DUMP}"
+
+# 3. Validação estrutural do catálogo interno antes de criptografar
+ENTRY_COUNT="$(pg_restore --list "${RAW_DUMP}" 2>/dev/null | wc -l || true)"
+if [ "${ENTRY_COUNT}" -lt 50 ]; then
+  echo "ERRO: dump invalido ou incompleto (${ENTRY_COUNT} entradas)." >&2
+  exit 1
+fi
+
+# 4. Criptografia assimétrica (chave privada mantida offline fora da VPS)
+gpg --batch --yes --trust-model always --encrypt --recipient "${GPG_RECIPIENT}" \
+  --output "${ENC_DUMP}" "${RAW_DUMP}"
+chmod 600 "${ENC_DUMP}"
+
+# Remove dump sem criptografia antes do envio
+rm -f "${RAW_DUMP}"
+
+# 5. Checksum do artefato criptografado
+(cd "${BACKUP_DIR}" && sha256sum "$(basename "${ENC_DUMP}")" > "$(basename "${SHA_FILE}")")
+chmod 600 "${SHA_FILE}"
+
+# 6. Envio off-VPS com uso reduzido de memória
+if [ ! -f "${RCLONE_CONFIG}" ]; then
+  echo "ERRO: configuracao rclone ausente em ${RCLONE_CONFIG}." >&2
+  exit 1
+fi
+
+rclone --config "${RCLONE_CONFIG}" copy "${ENC_DUMP}" "${RCLONE_REMOTE}/daily/" --checksum --transfers=1 --checkers=2
+rclone --config "${RCLONE_CONFIG}" copy "${SHA_FILE}" "${RCLONE_REMOTE}/daily/" --checksum --transfers=1 --checkers=2
+
+echo "BACKUP_OFFSITE_OK|${ENC_DUMP}|entries=${ENTRY_COUNT}"

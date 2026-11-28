@@ -160,6 +160,14 @@ function main() {
     }
   }
 
+  const revokeViewRegex =
+    /REVOKE\s+ALL\s+ON\s+TABLE\s+public\.storefront_variants_v\s+FROM\s+PUBLIC,\s*anon,\s*authenticated/i;
+  if (!revokeViewRegex.test(combinedMigrations)) {
+    errors.push(
+      "View public.storefront_variants_v sem REVOKE ALL FROM PUBLIC, anon, authenticated.",
+    );
+  }
+
   if (fs.existsSync(TESTS_DIR)) {
     const testFiles = fs.readdirSync(TESTS_DIR).filter((f) => f.endsWith(".sql")).sort();
     for (const file of testFiles) {

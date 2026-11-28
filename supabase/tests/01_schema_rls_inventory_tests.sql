@@ -282,6 +282,52 @@ BEGIN
   ASSERT v_phys = 0 AND v_resv = 0, 'Rollback deve restaurar integralmente saldo fisico e reservado';
 END $$;
 
+-- 3B. Verificação de hardening da view public.storefront_variants_v (Migration 0006)
+DO $$
+DECLARE
+  v_reloptions text[];
+  v_role text;
+BEGIN
+  SELECT c.reloptions
+  INTO v_reloptions
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public'
+    AND c.relname = 'storefront_variants_v';
+
+  ASSERT v_reloptions IS NOT NULL AND 'security_invoker=true' = ANY (v_reloptions),
+    'storefront_variants_v deve preservar security_invoker=true';
+
+  ASSERT NOT has_table_privilege('public', 'public.storefront_variants_v', 'SELECT')
+     AND NOT has_table_privilege('public', 'public.storefront_variants_v', 'INSERT')
+     AND NOT has_table_privilege('public', 'public.storefront_variants_v', 'UPDATE')
+     AND NOT has_table_privilege('public', 'public.storefront_variants_v', 'DELETE')
+     AND NOT has_table_privilege('public', 'public.storefront_variants_v', 'TRUNCATE')
+     AND NOT has_table_privilege('public', 'public.storefront_variants_v', 'REFERENCES')
+     AND NOT has_table_privilege('public', 'public.storefront_variants_v', 'TRIGGER'),
+    'PUBLIC não deve possuir privilégios em storefront_variants_v';
+
+  FOREACH v_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+    ASSERT has_table_privilege(v_role, 'public.storefront_variants_v', 'SELECT'),
+      format('%s deve manter SELECT em storefront_variants_v', v_role);
+    ASSERT NOT has_table_privilege(v_role, 'public.storefront_variants_v', 'INSERT')
+       AND NOT has_table_privilege(v_role, 'public.storefront_variants_v', 'UPDATE')
+       AND NOT has_table_privilege(v_role, 'public.storefront_variants_v', 'DELETE')
+       AND NOT has_table_privilege(v_role, 'public.storefront_variants_v', 'TRUNCATE')
+       AND NOT has_table_privilege(v_role, 'public.storefront_variants_v', 'REFERENCES')
+       AND NOT has_table_privilege(v_role, 'public.storefront_variants_v', 'TRIGGER'),
+      format('%s não pode possuir privilégios de escrita ou DDL/referência em storefront_variants_v', v_role);
+  END LOOP;
+
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticator') THEN
+    ASSERT NOT has_table_privilege('authenticator', 'public.storefront_variants_v', 'INSERT')
+       AND NOT has_table_privilege('authenticator', 'public.storefront_variants_v', 'UPDATE')
+       AND NOT has_table_privilege('authenticator', 'public.storefront_variants_v', 'DELETE')
+       AND NOT has_table_privilege('authenticator', 'public.storefront_variants_v', 'TRUNCATE'),
+      'authenticator não pode herdar privilégios de escrita em storefront_variants_v';
+  END IF;
+END $$;
+
 -- 4. Testes de permissões, storefront_variants_v e RLS para anon
 SET LOCAL ROLE anon;
 
@@ -332,6 +378,27 @@ BEGIN
   BEGIN
     INSERT INTO public.categories (name, slug) VALUES ('Hack', 'hack');
     RAISE EXCEPTION 'anon não pode inserir em categories';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.storefront_variants_v (sku, title) VALUES ('SKU-VIEW-HACK', 'Hack');
+    RAISE EXCEPTION 'anon não pode inserir em storefront_variants_v';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    UPDATE public.storefront_variants_v SET title = 'Hack' WHERE sku = 'SKU-TEST-001';
+    RAISE EXCEPTION 'anon não pode atualizar storefront_variants_v';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    DELETE FROM public.storefront_variants_v WHERE sku = 'SKU-TEST-001';
+    RAISE EXCEPTION 'anon não pode deletar storefront_variants_v';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;
@@ -394,6 +461,27 @@ BEGIN
   BEGIN
     UPDATE public.products SET name = 'Adulterado' WHERE id = '66666666-6666-6666-6666-666666666661';
     RAISE EXCEPTION 'authenticated não pode atualizar products';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.storefront_variants_v (sku, title) VALUES ('SKU-VIEW-HACK-AUTH', 'Hack');
+    RAISE EXCEPTION 'authenticated não pode inserir em storefront_variants_v';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    UPDATE public.storefront_variants_v SET title = 'Hack' WHERE sku = 'SKU-TEST-001';
+    RAISE EXCEPTION 'authenticated não pode atualizar storefront_variants_v';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    DELETE FROM public.storefront_variants_v WHERE sku = 'SKU-TEST-001';
+    RAISE EXCEPTION 'authenticated não pode deletar storefront_variants_v';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;

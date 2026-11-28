@@ -1,6 +1,8 @@
 # VarejoMix V2 — Homologação, Arquitetura de Acesso, Deploy Seguro e Rollback
 
-**Status:** Pré-requisitos concluídos (homologação PG `15.8.1.085`, atomicidade em transação única e backup pré-migration realizados). **Nenhuma migration ou DDL foi aplicada na HospedeAqui até o momento.**
+**Status:**
+- **Migrations `0001` a `0005`:** **APLICADAS com sucesso** na HospedeAqui em `2026-11-28T22:15:37Z`–`2026-11-28T22:15:40Z` (`exit code 0`, commit base `6b43c87`). **NÃO reaplicar.**
+- **Migration `0006` (`20261128000600_harden_storefront_variants_view_grants.sql`):** homologada em PostgreSQL descartável `supabase/postgres:15.8.1.085` (SHA-256 `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3`), **AINDA NÃO APLICADA** na HospedeAqui (aguardando autorização explícita).
 
 ---
 
@@ -8,9 +10,31 @@
 
 - **Domínio API verificado:** `varejomix.ecee0f1d.vps.hospedeaqui.cloud`
 - **Prefixo exclusivo do stack:** `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14`
-- **Contêiner PostgreSQL alvo:** `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db` (`supabase/postgres:15.8.1.085`, `PostgreSQL 15.8`)
+- **Contêiner PostgreSQL alvo:** `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db` (`supabase/postgres:15.8.1.085`, `PostgreSQL 15.8`, banco `postgres`)
 - **Contêiner REST alvo:** `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-rest` (`PGRST_DB_SCHEMAS=public,storage,graphql_public`)
 - **Regra absoluta de isolamento:** Nunca selecionar por nome genérico (`db`, `postgres`) e nunca tocar no segundo stack (`hospedeaqui-7e5dd90e-2562-4859-861f-45cb56bee95b-*`) nem nos proxies compartilhados (`hospedeaqui-proxy`, `dokploy-traefik`).
+
+---
+
+## 1B. Histórico Auditado de Migrations Aplicadas (`0001` a `0005`)
+
+As cinco migrations comerciais iniciais foram aplicadas em **uma única transação PostgreSQL** (`--single-transaction -v ON_ERROR_STOP=1`) a partir do commit `6b43c87`:
+
+| Ordem | Arquivo | SHA-256 Homologado | Estado Remoto |
+| :---: | :--- | :--- | :--- |
+| 1 | `supabase/migrations/20261128000100_init_schemas_and_rbac.sql` | `6907f32867d68dc4771921085bc526424222b18c2627f6f64b3f5c5d41ca1fad` | **Aplicada** (`2026-11-28T22:15:40Z`) |
+| 2 | `supabase/migrations/20261128000200_create_catalog_tables.sql` | `e9d4543e7a1833ee2b36c49c0e20a22edb449fd069396fa7a60ba40cfd3b1e33` | **Aplicada** (`2026-11-28T22:15:40Z`) |
+| 3 | `supabase/migrations/20261128000300_create_inventory_tables.sql` | `b512bdc18b09b681fe18dfafaf6d4828dff05c08966bbbc47e9d90852084d7bc` | **Aplicada** (`2026-11-28T22:15:40Z`) |
+| 4 | `supabase/migrations/20261128000400_rls_policies_and_views.sql` | `e1e3f575cb332fc0ecab14b508738defe8ab3d7e018ae1f9ea86a9af2d0d22b1` | **Aplicada** (`2026-11-28T22:15:40Z`) |
+| 5 | `supabase/migrations/20261128000500_transactional_inventory_functions.sql` | `879282f2ee256b46b3957c284c986254c6278ab6fc38d63df231895b2c514975` | **Aplicada** (`2026-11-28T22:15:40Z`) |
+| 6 | `supabase/migrations/20261128000600_harden_storefront_variants_view_grants.sql` | `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3` | **Pendente de autorização** |
+
+### Controle de Histórico no Banco (`supabase_migrations` vs `private.schema_migrations`)
+- **Verificação real no contêiner remoto:** a tabela `supabase_migrations.schema_migrations` **não existe** (`EXISTS = false`), pois `0001` a `0005` foram executadas manualmente via `psql --single-transaction` e não pelo Supabase CLI.
+- **Regras obrigatórias:**
+  1. Nunca editar `0001` a `0005` retroativamente nem reaplicá-las em produção.
+  2. Nunca executar `supabase db push` contra a HospedeAqui sem reconciliação prévia controlada.
+  3. **Mecanismo recomendado para futuras entregas (sob autorização dedicada):** criar uma tabela interna `private.schema_migrations (version text PRIMARY KEY, filename text NOT NULL, checksum_sha256 text NOT NULL, git_commit text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now(), applied_by text NOT NULL DEFAULT current_user)` protegida no schema `private` (inacessível via PostgREST), registrando `0001`..`0005` apenas com base nos checksums auditados acima e exigindo registro atômico em todas as migrations subsequentes.
 
 ---
 
@@ -23,8 +47,8 @@
 - **Validação estrutural:** `pg_restore --list` retornou `413` entradas válidas.
 - **Teste real de restauração isolada (contêiner local descartável `supabase/postgres:15.8.1.085`, banco `restore_test`):**
   - SHA-256 validado após transferência temporária fora do repositório Git; arquivo temporário e contêiner/volume descartáveis removidos ao final.
-  - Restaurados com sucesso `15` schemas (`auth`, `storage`, `public`, `extensions`, `vault`, etc.), `8` extensões, `20` tabelas em `auth` e `10` tabelas em `storage`.
-  - **Observação técnica registrada:** ao restaurar o dump completo usando `postgres` (`rolsuper = f`), o `pg_restore` reportou `2` erros esperados de privilégio (`SET log_min_messages` e `vault.secrets`, pertencentes a `supabase_admin`). Para restauração completa incluindo `vault.secrets`, usar `supabase_admin` ou restaurar apenas os schemas de aplicação.
+  - Em execução definitiva com `supabase_admin` exclusivamente no contêiner descartável local (`pg_restore -U supabase_admin -d restore_test --no-owner --no-acl --exit-on-error`), a restauração concluiu com **`exit code 0`**, restaurando `11` schemas não-sistema, `8` extensões, `20` tabelas em `auth`, `10` tabelas em `storage`, `0` tabelas em `public` e acesso limpo a `vault.secrets` (`0` linhas).
+  - Consulte o plano completo de backup externo criptografado em [EXTERNAL-BACKUP-PLAN.md](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/docs/supabase/EXTERNAL-BACKUP-PLAN.md).
 
 ---
 
@@ -99,6 +123,24 @@ ROLLBACK;
 E na borda HTTP externa (PostgREST):
 - Confirmar `GET https://varejomix.ecee0f1d.vps.hospedeaqui.cloud/rest/v1/` com header `Accept-Profile: private` continua retornando `HTTP 406 (PGRST106)`.
 - Confirmar `GET .../rest/v1/inventory_balances` e `.../rest/v1/stock_movements` retornam bloqueio (`401`/`403`/`404`).
+
+### 5.3 Plano Exato de Implantação da Migration `0006` (Aguardando Autorização)
+
+1. **Pré-checagem (somente leitura):**
+   - Confirmar branch `main`, working tree limpo e SHA-256 de [20261128000600_harden_storefront_variants_view_grants.sql](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/supabase/migrations/20261128000600_harden_storefront_variants_view_grants.sql) igual a `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3`.
+   - Confirmar contêiner `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db` `running/healthy`, `10` tabelas em `public` e ACL atual de `public.storefront_variants_v`.
+   - Confirmar saúde do segundo stack (`hospedeaqui-7e5dd90e-2562-4859-861f-45cb56bee95b-db`).
+2. **Comando único atômico (sem credenciais, somente após autorização explícita):**
+   ```bash
+   cat supabase/migrations/20261128000600_harden_storefront_variants_view_grants.sql \
+   | ssh -o BatchMode=yes -T thinkpadstore-vps \
+     "tr -d '\r' | docker exec -i hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db psql -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1"
+   ```
+3. **Pós-checagem obrigatória:**
+   - Confirmar `relacl` de `public.storefront_variants_v` com apenas `anon=r/postgres` e `authenticated=r/postgres` (mantendo `service_role` e `postgres`), preservando `reloptions = {security_invoker=true}`.
+   - Confirmar `has_table_privilege` = `false` para `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES` e `TRIGGER` para `public`, `anon`, `authenticated` e `authenticator`.
+   - Confirmar `GET /rest/v1/storefront_variants_v?select=id&limit=1` retornando `HTTP 200` (`[]`), e bloqueio de `cost_cents` (`HTTP 401`) e `Accept-Profile: private` (`HTTP 406`).
+   - Confirmar que nenhum outro objeto ou o segundo stack Supabase sofreu alteração.
 
 ---
 

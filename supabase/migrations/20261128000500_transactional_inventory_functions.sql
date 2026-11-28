@@ -1,6 +1,6 @@
 -- VarejoMix V2 — Migration 0005: Funções transacionais isoladas de estoque (schema private)
--- Todas as funções executam em transação atômica, com bloqueio FOR UPDATE,
--- idempotência explícita e EXECUTE revogado de PUBLIC, anon e authenticated.
+-- Todas as funções executam em transação atômica, com SET search_path = pg_catalog,
+-- bloqueio FOR UPDATE, locks de idempotência e EXECUTE revogado de PUBLIC, anon e authenticated.
 
 BEGIN;
 
@@ -24,7 +24,7 @@ RETURNS TABLE (
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, private
+SET search_path = pg_catalog
 AS $$
 DECLARE
   v_existing public.stock_movements%ROWTYPE;
@@ -37,13 +37,17 @@ BEGIN
     RAISE EXCEPTION 'Quantidade de entrada deve ser maior que zero.';
   END IF;
 
-  IF p_idempotency_key IS NULL OR length(trim(p_idempotency_key)) < 3 THEN
+  IF p_idempotency_key IS NULL OR pg_catalog.length(trim(p_idempotency_key)) < 3 THEN
     RAISE EXCEPTION 'Chave de idempotência obrigatória para entrada de estoque.';
   END IF;
 
-  IF p_reason IS NULL OR length(trim(p_reason)) < 3 THEN
+  IF p_reason IS NULL OR pg_catalog.length(trim(p_reason)) < 3 THEN
     RAISE EXCEPTION 'Motivo obrigatório para entrada de estoque.';
   END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('vmx:stock_entry:' || p_idempotency_key, 0)
+  );
 
   SELECT *
   INTO v_existing
@@ -149,7 +153,7 @@ RETURNS TABLE (
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, private
+SET search_path = pg_catalog
 AS $$
 DECLARE
   v_existing public.stock_movements%ROWTYPE;
@@ -162,13 +166,17 @@ BEGIN
     RAISE EXCEPTION 'Delta de ajuste deve ser diferente de zero.';
   END IF;
 
-  IF p_idempotency_key IS NULL OR length(trim(p_idempotency_key)) < 3 THEN
+  IF p_idempotency_key IS NULL OR pg_catalog.length(trim(p_idempotency_key)) < 3 THEN
     RAISE EXCEPTION 'Chave de idempotência obrigatória para ajuste.';
   END IF;
 
-  IF p_reason IS NULL OR length(trim(p_reason)) < 5 THEN
+  IF p_reason IS NULL OR pg_catalog.length(trim(p_reason)) < 5 THEN
     RAISE EXCEPTION 'Justificativa detalhada obrigatória para ajuste de estoque.';
   END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('vmx:stock_adjustment:' || p_idempotency_key, 0)
+  );
 
   SELECT *
   INTO v_existing
@@ -191,6 +199,14 @@ BEGIN
     RETURN;
   END IF;
 
+  IF NOT EXISTS (SELECT 1 FROM public.product_variants WHERE id = p_variant_id AND archived_at IS NULL) THEN
+    RAISE EXCEPTION 'Variante % inexistente ou arquivada.', p_variant_id;
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM public.inventory_locations WHERE id = p_location_id AND is_active = true) THEN
+    RAISE EXCEPTION 'Local de estoque % inexistente ou inativo.', p_location_id;
+  END IF;
+
   SELECT *
   INTO v_balance
   FROM public.inventory_balances AS ib
@@ -205,7 +221,14 @@ BEGIN
 
     INSERT INTO public.inventory_balances (variant_id, location_id, physical_qty, reserved_qty)
     VALUES (p_variant_id, p_location_id, 0, 0)
-    RETURNING * INTO v_balance;
+    ON CONFLICT (variant_id, location_id) DO NOTHING;
+
+    SELECT *
+    INTO v_balance
+    FROM public.inventory_balances AS ib
+    WHERE ib.variant_id = p_variant_id
+      AND ib.location_id = p_location_id
+    FOR UPDATE;
   END IF;
 
   v_before := v_balance.physical_qty;
@@ -280,7 +303,7 @@ RETURNS TABLE (
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, private
+SET search_path = pg_catalog
 AS $$
 DECLARE
   v_existing public.stock_reservations%ROWTYPE;
@@ -296,9 +319,13 @@ BEGIN
     RAISE EXCEPTION 'TTL da reserva deve estar entre 60 e 86400 segundos.';
   END IF;
 
-  IF p_idempotency_key IS NULL OR length(trim(p_idempotency_key)) < 3 THEN
+  IF p_idempotency_key IS NULL OR pg_catalog.length(trim(p_idempotency_key)) < 3 THEN
     RAISE EXCEPTION 'Chave de idempotência obrigatória para reserva.';
   END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('vmx:reserve_stock:' || p_idempotency_key, 0)
+  );
 
   SELECT *
   INTO v_existing
@@ -325,13 +352,35 @@ BEGIN
     SELECT 1
     FROM public.product_variants AS pv
     INNER JOIN public.products AS p ON p.id = pv.product_id
+    INNER JOIN public.categories AS c ON c.id = p.category_id
     WHERE pv.id = p_variant_id
       AND pv.is_active = true
       AND pv.archived_at IS NULL
       AND p.status = 'published'
       AND p.archived_at IS NULL
+      AND c.is_active = true
+      AND c.archived_at IS NULL
+      AND (
+        p.brand_id IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM public.brands AS b
+          WHERE b.id = p.brand_id
+            AND b.is_active = true
+            AND b.archived_at IS NULL
+        )
+      )
   ) THEN
     RAISE EXCEPTION 'Variante % indisponível para venda.', p_variant_id;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.inventory_locations AS il
+    WHERE il.id = p_location_id
+      AND il.is_active = true
+  ) THEN
+    RAISE EXCEPTION 'Local de estoque % inexistente ou inativo.', p_location_id;
   END IF;
 
   SELECT *
@@ -390,6 +439,8 @@ END;
 $$;
 
 -- 4. Confirmação autorizada de reserva (chamada exclusiva server-side / webhook validado)
+-- Nota: reservas ainda em status='active' (mesmo com expires_at passado, antes da varredura de expiração)
+-- continuam com a quantidade retida em reserved_qty e são baixadas normalmente.
 CREATE OR REPLACE FUNCTION private.confirm_reservation(
   p_reservation_id uuid,
   p_payment_reference text,
@@ -406,7 +457,7 @@ RETURNS TABLE (
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, private
+SET search_path = pg_catalog
 AS $$
 DECLARE
   v_res public.stock_reservations%ROWTYPE;
@@ -416,13 +467,17 @@ DECLARE
   v_after integer;
   v_movement_id uuid;
 BEGIN
-  IF p_payment_reference IS NULL OR length(trim(p_payment_reference)) < 3 THEN
+  IF p_payment_reference IS NULL OR pg_catalog.length(trim(p_payment_reference)) < 3 THEN
     RAISE EXCEPTION 'Referência de pagamento autorizada obrigatória.';
   END IF;
 
-  IF p_idempotency_key IS NULL OR length(trim(p_idempotency_key)) < 3 THEN
+  IF p_idempotency_key IS NULL OR pg_catalog.length(trim(p_idempotency_key)) < 3 THEN
     RAISE EXCEPTION 'Chave de idempotência obrigatória para confirmação.';
   END IF;
+
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('vmx:confirm_reservation:' || p_idempotency_key, 0)
+  );
 
   SELECT *
   INTO v_res
@@ -508,7 +563,7 @@ BEGIN
     UPDATE public.stock_reservations
     SET status = 'confirmed',
         confirmed_at = pg_catalog.now(),
-        notes = COALESCE(notes, '') || format(' | payment_ref=%s', p_payment_reference)
+        notes = COALESCE(notes, '') || pg_catalog.format(' | payment_ref=%s', p_payment_reference)
     WHERE id = v_res.id;
 
     INSERT INTO public.stock_movements (
@@ -536,7 +591,7 @@ BEGIN
       p_idempotency_key,
       'Baixa transacional após pagamento autorizado',
       p_actor_user_id,
-      jsonb_build_object('payment_reference', p_payment_reference, 'order_ref', v_res.reference_id)
+      pg_catalog.jsonb_build_object('payment_reference', p_payment_reference, 'order_ref', v_res.reference_id)
     )
     RETURNING id INTO v_movement_id;
 
@@ -562,10 +617,14 @@ BEGIN
         AND (physical_qty - reserved_qty) >= v_res.quantity
       RETURNING * INTO v_balance;
 
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Concorrência ao baixar pagamento tardio da reserva %.', p_reservation_id;
+      END IF;
+
       UPDATE public.stock_reservations
       SET status = 'confirmed',
           confirmed_at = pg_catalog.now(),
-          notes = COALESCE(notes, '') || format(' | late_payment_commit payment_ref=%s', p_payment_reference)
+          notes = COALESCE(notes, '') || pg_catalog.format(' | late_payment_commit payment_ref=%s', p_payment_reference)
       WHERE id = v_res.id;
 
       INSERT INTO public.stock_movements (
@@ -593,7 +652,7 @@ BEGIN
         p_idempotency_key,
         'Baixa de pagamento tardio após expiração com saldo disponível',
         p_actor_user_id,
-        jsonb_build_object('payment_reference', p_payment_reference, 'late_payment', true)
+        pg_catalog.jsonb_build_object('payment_reference', p_payment_reference, 'late_payment', true)
       )
       RETURNING id INTO v_movement_id;
 
@@ -610,7 +669,7 @@ BEGIN
     -- Sem saldo suficiente: NÃO permitir estoque negativo; sinalizar conflito para reembolso/triagem
     UPDATE public.stock_reservations
     SET status = 'expired_payment_conflict',
-        notes = COALESCE(notes, '') || format(' | expired_payment_conflict payment_ref=%s', p_payment_reference)
+        notes = COALESCE(notes, '') || pg_catalog.format(' | expired_payment_conflict payment_ref=%s', p_payment_reference)
     WHERE id = v_res.id;
 
     RETURN QUERY SELECT
@@ -641,7 +700,7 @@ RETURNS TABLE (
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, private
+SET search_path = pg_catalog
 AS $$
 DECLARE
   v_res public.stock_reservations%ROWTYPE;
@@ -691,7 +750,7 @@ BEGIN
   SET status = 'cancelled',
       cancelled_at = pg_catalog.now(),
       actor_user_id = COALESCE(p_actor_user_id, actor_user_id),
-      notes = COALESCE(notes, '') || format(' | cancelled: %s', COALESCE(p_reason, 'sem motivo'))
+      notes = COALESCE(notes, '') || pg_catalog.format(' | cancelled: %s', COALESCE(p_reason, 'sem motivo'))
   WHERE id = v_res.id;
 
   RETURN QUERY SELECT
@@ -709,7 +768,7 @@ CREATE OR REPLACE FUNCTION private.release_expired_reservations(
 RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, public, private
+SET search_path = pg_catalog
 AS $$
 DECLARE
   v_rec record;

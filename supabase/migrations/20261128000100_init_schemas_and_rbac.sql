@@ -48,25 +48,26 @@ CREATE TRIGGER trg_admin_users_touch_updated_at
   FOR EACH ROW
   EXECUTE FUNCTION private.touch_updated_at();
 
-CREATE OR REPLACE FUNCTION private.has_admin_role(p_allowed_roles text[])
+CREATE OR REPLACE FUNCTION private.has_admin_role(
+  p_user_id uuid,
+  p_allowed_roles text[]
+)
 RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog
 AS $$
   SELECT EXISTS (
     SELECT 1
     FROM public.admin_users AS au
-    WHERE au.user_id = auth.uid()
+    WHERE au.user_id = p_user_id
       AND au.is_active = true
       AND au.role = ANY (p_allowed_roles)
   );
 $$;
 
-REVOKE ALL ON FUNCTION private.has_admin_role(text[]) FROM PUBLIC;
-REVOKE ALL ON FUNCTION private.has_admin_role(text[]) FROM anon;
-GRANT EXECUTE ON FUNCTION private.has_admin_role(text[]) TO authenticated;
-GRANT EXECUTE ON FUNCTION private.has_admin_role(text[]) TO service_role;
+REVOKE ALL ON FUNCTION private.has_admin_role(uuid, text[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION private.has_admin_role(uuid, text[]) TO service_role;
 
 COMMIT;

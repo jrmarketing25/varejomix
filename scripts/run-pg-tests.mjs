@@ -1,9 +1,9 @@
 /**
- * Runner controlado para executar migrations, suíte SQL e teste de concorrência real
+ * Runner controlado para executar bootstrap de teste, migrations, suíte SQL e teste real de concorrência
  * exclusivamente contra um PostgreSQL descartável (nunca contra HospedeAqui/produção).
  *
  * Pré-requisitos para execução real:
- * - Banco PostgreSQL descartável acessível via TEST_DATABASE_URL (ex.: container efêmero local).
+ * - Banco PostgreSQL descartável acessível via TEST_DATABASE_URL (ex.: contêiner postgres:17 local).
  * - Binário `psql` disponível no PATH.
  */
 
@@ -13,6 +13,12 @@ import { spawn, spawnSync } from "node:child_process";
 
 const ROOT_DIR = process.cwd();
 const MIGRATIONS_DIR = path.join(ROOT_DIR, "supabase", "migrations");
+const BOOTSTRAP_SQL_PATH = path.join(
+  ROOT_DIR,
+  "supabase",
+  "tests",
+  "00_bootstrap_disposable_supabase_stubs.sql",
+);
 const TEST_SQL_PATH = path.join(
   ROOT_DIR,
   "supabase",
@@ -31,6 +37,17 @@ if (!dbUrl) {
 if (/hospedeaqui|varejomix\.shop|supabase\.co/i.test(dbUrl)) {
   console.error("BLOQUEIO DE SEGURANÇA: TEST_DATABASE_URL não pode apontar para ambientes remotos/produção.");
   process.exit(1);
+}
+
+function runPsqlFile(filePath, label) {
+  console.log(`Executando ${label}...`);
+  const result = spawnSync("psql", [dbUrl, "-v", "ON_ERROR_STOP=1", "-f", filePath], {
+    stdio: "inherit",
+  });
+  if (result.status !== 0) {
+    console.error(`Falha em ${label}.`);
+    process.exit(result.status ?? 1);
+  }
 }
 
 function runPsqlAsync(sqlCommand) {
@@ -97,34 +114,20 @@ async function runConcurrencyTest() {
 }
 
 async function main() {
+  if (process.env.SKIP_BOOTSTRAP !== "1") {
+    runPsqlFile(BOOTSTRAP_SQL_PATH, "bootstrap Supabase stubs em banco descartável");
+  }
+
   const migrations = fs
     .readdirSync(MIGRATIONS_DIR)
     .filter((name) => name.endsWith(".sql"))
     .sort();
 
   for (const file of migrations) {
-    const fullPath = path.join(MIGRATIONS_DIR, file);
-    console.log(`Aplicando migration em banco descartável: ${file}`);
-    const result = spawnSync("psql", [dbUrl, "-v", "ON_ERROR_STOP=1", "-f", fullPath], {
-      stdio: "inherit",
-    });
-    if (result.status !== 0) {
-      console.error(`Falha ao aplicar ${file}.`);
-      process.exit(result.status ?? 1);
-    }
+    runPsqlFile(path.join(MIGRATIONS_DIR, file), `migration ${file}`);
   }
 
-  console.log("Executando suíte SQL de schema, RLS, idempotência e imutabilidade...");
-  const suiteResult = spawnSync(
-    "psql",
-    [dbUrl, "-v", "ON_ERROR_STOP=1", "-f", TEST_SQL_PATH],
-    { stdio: "inherit" },
-  );
-
-  if (suiteResult.status !== 0) {
-    process.exit(suiteResult.status ?? 1);
-  }
-
+  runPsqlFile(TEST_SQL_PATH, "suíte SQL de schema, RLS, idempotência e imutabilidade");
   await runConcurrencyTest();
 }
 

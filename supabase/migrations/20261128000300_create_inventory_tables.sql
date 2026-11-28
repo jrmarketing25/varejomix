@@ -88,23 +88,17 @@ LANGUAGE plpgsql
 SET search_path = pg_catalog
 AS $$
 BEGIN
-  RAISE EXCEPTION 'public.stock_movements é imutável (append-only); utilize lançamento compensatório.';
+  RAISE EXCEPTION 'Operação % bloqueada: public.stock_movements é imutável (append-only); utilize lançamento compensatório.', TG_OP;
 END;
 $$;
 
-REVOKE ALL ON FUNCTION private.prevent_stock_movement_mutation() FROM PUBLIC;
-REVOKE ALL ON FUNCTION private.prevent_stock_movement_mutation() FROM anon;
-REVOKE ALL ON FUNCTION private.prevent_stock_movement_mutation() FROM authenticated;
+REVOKE ALL ON FUNCTION private.prevent_stock_movement_mutation() FROM PUBLIC, anon, authenticated;
 
 DROP TRIGGER IF EXISTS trg_stock_movements_prevent_update_delete ON public.stock_movements;
-CREATE TRIGGER trg_stock_movements_prevent_update_delete
-  BEFORE UPDATE OR DELETE ON public.stock_movements
-  FOR EACH ROW
-  EXECUTE FUNCTION private.prevent_stock_movement_mutation();
-
 DROP TRIGGER IF EXISTS trg_stock_movements_prevent_truncate ON public.stock_movements;
-CREATE TRIGGER trg_stock_movements_prevent_truncate
-  BEFORE TRUNCATE ON public.stock_movements
+DROP TRIGGER IF EXISTS trg_stock_movements_prevent_mutation ON public.stock_movements;
+CREATE TRIGGER trg_stock_movements_prevent_mutation
+  BEFORE UPDATE OR DELETE OR TRUNCATE ON public.stock_movements
   FOR EACH STATEMENT
   EXECUTE FUNCTION private.prevent_stock_movement_mutation();
 

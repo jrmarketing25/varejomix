@@ -19,6 +19,7 @@ const EXPECTED_PUBLIC_TABLES = [
 ];
 
 const EXPECTED_PRIVATE_FUNCTIONS = [
+  "private.has_admin_role",
   "private.stock_entry",
   "private.stock_adjustment",
   "private.reserve_stock",
@@ -124,8 +125,15 @@ function main() {
   const fnBlocks = combinedMigrations.split(/CREATE\s+OR\s+REPLACE\s+FUNCTION\s+/i).slice(1);
   for (const block of fnBlocks) {
     const fnName = block.split("(")[0]?.trim() ?? "desconhecida";
-    if (/SECURITY\s+DEFINER/i.test(block) && !/SET\s+search_path\s*=/i.test(block)) {
-      errors.push(`Função SECURITY DEFINER ${fnName} sem SET search_path fixo.`);
+    if (/SECURITY\s+DEFINER/i.test(block)) {
+      const searchPathMatch = block.match(/SET\s+search_path\s*=\s*([^\r\n;]+)/i);
+      if (!searchPathMatch) {
+        errors.push(`Função SECURITY DEFINER ${fnName} sem SET search_path fixo.`);
+      } else if (/\bpublic\b/i.test(searchPathMatch[1] ?? "")) {
+        errors.push(
+          `Função SECURITY DEFINER ${fnName} inclui schema gravável 'public' no search_path (${searchPathMatch[1]?.trim()}).`,
+        );
+      }
     }
   }
 

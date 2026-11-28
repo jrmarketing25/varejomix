@@ -125,6 +125,16 @@ CREATE POLICY "product_variants_public_read_sellable"
             AND c.is_active = true
             AND c.archived_at IS NULL
         )
+        AND (
+          p.brand_id IS NULL
+          OR EXISTS (
+            SELECT 1
+            FROM public.brands AS b
+            WHERE b.id = p.brand_id
+              AND b.is_active = true
+              AND b.archived_at IS NULL
+          )
+        )
     )
   );
 
@@ -140,6 +150,34 @@ CREATE POLICY "product_images_public_read_published"
       WHERE p.id = product_images.product_id
         AND p.status = 'published'
         AND p.archived_at IS NULL
+        AND EXISTS (
+          SELECT 1
+          FROM public.categories AS c
+          WHERE c.id = p.category_id
+            AND c.is_active = true
+            AND c.archived_at IS NULL
+        )
+        AND (
+          p.brand_id IS NULL
+          OR EXISTS (
+            SELECT 1
+            FROM public.brands AS b
+            WHERE b.id = p.brand_id
+              AND b.is_active = true
+              AND b.archived_at IS NULL
+          )
+        )
+    )
+    AND (
+      product_images.variant_id IS NULL
+      OR EXISTS (
+        SELECT 1
+        FROM public.product_variants AS pv
+        WHERE pv.id = product_images.variant_id
+          AND pv.product_id = product_images.product_id
+          AND pv.is_active = true
+          AND pv.archived_at IS NULL
+      )
     )
   );
 
@@ -156,7 +194,7 @@ RETURNS boolean
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = pg_catalog, public
+SET search_path = pg_catalog
 AS $$
   SELECT EXISTS (
     SELECT 1
@@ -167,12 +205,26 @@ AS $$
       ON pv.id = ib.variant_id
     INNER JOIN public.products AS p
       ON p.id = pv.product_id
+    INNER JOIN public.categories AS c
+      ON c.id = p.category_id
     WHERE ib.variant_id = p_variant_id
       AND il.is_active = true
       AND pv.is_active = true
       AND pv.archived_at IS NULL
       AND p.status = 'published'
       AND p.archived_at IS NULL
+      AND c.is_active = true
+      AND c.archived_at IS NULL
+      AND (
+        p.brand_id IS NULL
+        OR EXISTS (
+          SELECT 1
+          FROM public.brands AS b
+          WHERE b.id = p.brand_id
+            AND b.is_active = true
+            AND b.archived_at IS NULL
+        )
+      )
       AND ib.available_qty > 0
   );
 $$;

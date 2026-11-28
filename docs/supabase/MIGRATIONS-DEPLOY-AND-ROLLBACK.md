@@ -1,63 +1,88 @@
-# VarejoMix V2 — Plano de Aplicação de Migrations, Roles, Backup e Rollback
+# VarejoMix V2 — Homologação, Arquitetura de Acesso, Deploy Seguro e Rollback
 
-**Status:** Documento preparatório. Nenhuma migration foi aplicada no Supabase da HospedeAqui até o momento.
-
----
-
-## 1. Schemas e Inspeção Prévia Obrigatória no Servidor
-
-- **Schemas previstos nas migrations:**
-  - `public`: tabelas de catálogo (`categories`, `brands`, `products`, `product_variants`, `product_images`), estoque (`inventory_locations`, `inventory_balances`, `stock_movements`, `stock_reservations`), RBAC (`admin_users`), função pública booleana `public.is_variant_in_stock` e view segura `public.storefront_variants_v`.
-  - `private`: schema **não exposto no PostgREST** (`PGRST_DB_SCHEMAS` não deve incluir `private`), contendo triggers internos e as funções transacionais de estoque (`stock_entry`, `stock_adjustment`, `reserve_stock`, `confirm_reservation`, `cancel_reservation`, `release_expired_reservations`).
-- **Schemas intocados:** `auth`, `storage`, `realtime` e demais schemas internos do Supabase.
-- **Verificações pendentes antes de aplicar no servidor HospedeAqui (não inspecionadas diretamente ainda por ausência de acesso direto ao PostgreSQL):**
-  1. Listar tabelas pré-existentes em `public` (`\dt public.*`) — nunca presumir banco vazio mesmo se o Studio exibir zero tabelas.
-  2. Confirmar que `PGRST_DB_SCHEMAS` no contêiner `rest` do Supabase expõe `public` (e **não** expõe `private`).
-  3. Confirmar os nomes exatos das roles padrão da instância (`anon`, `authenticated`, `service_role`, `authenticator`, `supabase_admin`).
+**Status:** Documento operacional pré-implantação. Nenhuma migration foi aplicada na HospedeAqui até o momento.
 
 ---
 
-## 2. Ordem de Aplicação das Migrations (`supabase/migrations/`)
+## 1. Estratégia de Acesso do Backend às Funções em `private`
 
-1. `20261128000100_init_schemas_and_rbac.sql`
-2. `20261128000200_create_catalog_tables.sql`
-3. `20261128000300_create_inventory_tables.sql`
-4. `20261128000400_rls_policies_and_views.sql`
-5. `20261128000500_transactional_inventory_functions.sql`
+### 1.1 Por que `supabase.rpc()` não deve chamar as funções críticas
+- O endpoint REST/RPC do Supabase (`supabase.rpc(...)`) roteia via **PostgREST**, que só expõe os schemas listados em `PGRST_DB_SCHEMAS` (ex.: `public`).
+- O schema `private` **não** deve ser adicionado a `PGRST_DB_SCHEMAS`, garantindo que `stock_entry`, `stock_adjustment`, `reserve_stock`, `confirm_reservation`, `cancel_reservation`, `release_expired_reservations` e `has_admin_role` nunca fiquem acessíveis na borda HTTP pública.
+- **Proibido:** mover essas funções para `public` apenas para facilitar `supabase.rpc()` ou expor `service_role` / credenciais `postgres` ao navegador.
 
----
-
-## 3. Plano de Roles Administrativas e Limites de RLS
-
-- A tabela `public.admin_users` vincula um `auth.users(id)` a um papel operacional (`admin`, `catalog`, `expedition`, `finance_fiscal`, `support`) e estado `is_active`.
-- **Bloqueio de autoatribuição:** Nenhum usuário `anon` ou `authenticated` possui permissão de `INSERT`, `UPDATE` ou `DELETE` em `public.admin_users`. Novos operadores só podem ser cadastrados via servidor privilegiado ou administração controlada no PostgreSQL.
-- **Limites de RLS:**
-  - Roles `service_role` e `postgres` ignoram RLS (`BYPASSRLS` nativo do provedor); portanto, **toda** rota administrativa ou webhook no Next.js que use `createSupabaseAdminClient()` deve validar previamente `getVerifiedUser()` + papel em `admin_users` (ou assinatura criptográfica do provedor, no caso de webhooks).
-  - Não conceder `BYPASSRLS` a nenhuma role comum.
-
----
-
-## 4. Agendamento Futuro de Expiração de Reservas
-
-- A função `private.release_expired_reservations(p_batch_limit integer DEFAULT 100)` foi preparada para liberar em lote reservas vencidas (`status = 'active' AND expires_at <= now()`) usando `FOR UPDATE SKIP LOCKED`.
-- **Importante:** Nenhum scheduler/cron foi implantado no banco ou VPS nesta etapa. Na fase de checkout/jobs, um worker durável server-side (ou `pg_cron`, caso habilitado e aprovado na instância) deverá executá-la periodicamente (ex.: a cada 1 minuto) com monitoramento e logs.
+### 1.2 Arquitetura recomendada no Next.js Server-Side
+- **Catálogo público (leitura):** `createPublicSupabaseClient()` / `createServerSupabaseClient()` via Data API em `public` (`categories`, `brands`, `products`, `product_variants` sem `cost_cents`, `product_images`, `storefront_variants_v`).
+- **Operações transacionais críticas (`private.*`) e admin server-side:** Conexão PostgreSQL server-side via pool dedicado (`pg`) na rede privada Docker (`postgres:5432`) utilizando uma **role dedicada de runtime (`varejomix_runtime`)** com menor privilégio:
+  - `NOLOGIN`/`LOGIN` sem `SUPERUSER`, sem `CREATEDB`, sem `CREATEROLE`, sem `BYPASSRLS`.
+  - Sem permissão de `DDL` e sem `UPDATE/DELETE/TRUNCATE` em `public.stock_movements`.
+  - `GRANT USAGE ON SCHEMA private TO varejomix_runtime;` e `GRANT EXECUTE` apenas nas 6 funções transacionais de estoque e `private.has_admin_role`.
+- **Fronteiras de autenticação e autorização antes de chamar `private.*`:**
+  1. Rotas administrativas: validar identidade via `getVerifiedUser()` (`supabase.auth.getUser()` — nunca `getSession()`) e confirmar papel ativo em `public.admin_users`.
+  2. Checkout / reservas: calcular preços e totais no servidor e gerar `idempotency_key` server-side.
+  3. Confirmação de baixa (`private.confirm_reservation`): chamada **exclusivamente** após validação criptográfica do webhook do Mercado Pago + reconciliação contra a API do provedor (nunca por retorno ou booleano do navegador).
 
 ---
 
-## 5. Procedimento de Backup, Verificação de Restore e Rollback
+## 2. Matriz de Autorização por Role
 
-### 5.1 Backup frio obrigatório antes de aplicar migrations
-Executar na VPS HospedeAqui dentro do contêiner/rede do PostgreSQL antes de qualquer DDL:
+| Objeto / Operação | `anon` | `authenticated` | `varejomix_runtime` (futura) | `service_role` | `postgres` |
+|---|---|---|---|---|---|
+| `categories`, `brands`, `products`, `product_images` (`SELECT`) | Somente publicados/ativos (RLS) | Somente publicados/ativos (RLS) | Leitura controlada | Bypass RLS | Dono / Admin |
+| `product_variants` (`SELECT` exceto `cost_cents`) | Somente vendáveis (RLS) | Somente vendáveis (RLS) | Leitura | Bypass RLS | Dono / Admin |
+| `product_variants.cost_cents` | **Negado** | **Negado** | Apenas backend autorizado | Bypass RLS | Dono / Admin |
+| `storefront_variants_v` (`SELECT`) | Sim (`security_invoker`) | Sim (`security_invoker`) | Sim | Sim | Sim |
+| `inventory_locations`, `inventory_balances`, `stock_reservations` | **Negado** | **Negado** | Via funções `private.*` | Bypass RLS | Dono / Admin |
+| `stock_movements` (`INSERT`) | **Negado** | **Negado** | Via funções `private.*` | Bypass RLS | Dono / Admin |
+| `stock_movements` (`UPDATE` / `DELETE` / `TRUNCATE`) | **Bloqueado (Trigger + REVOKE)** | **Bloqueado (Trigger + REVOKE)** | **Bloqueado (Trigger)** | **Bloqueado (Trigger + REVOKE)** | **Bloqueado (Trigger)** |
+| `admin_users` (`SELECT`) | **Negado** | Apenas próprio registro ativo | Leitura / validação | Bypass RLS | Dono / Admin |
+| `admin_users` (`INSERT` / `UPDATE` / `DELETE`) | **Negado** | **Negado** | Restrito a fluxo admin | Bypass RLS | Dono / Admin |
+| Schema `private` e funções `private.*` | **Negado** | **Negado** | `USAGE` + `EXECUTE` explícito | `USAGE` + `EXECUTE` | Dono |
 
+---
+
+## 3. Plano Seguro de Implantação na HospedeAqui
+
+### Passo 1 — Inspeção prévia somente leitura
+Executar as consultas de [00-readonly-inspection-hospedeaqui.sql](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/docs/supabase/00-readonly-inspection-hospedeaqui.sql) para confirmar versão do PostgreSQL, tabelas pré-existentes em `public`, roles (`anon`, `authenticated`, `service_role`), extensões e `PGRST_DB_SCHEMAS` (garantindo que `private` **não** está exposto).
+
+### Passo 2 — Backup completo pré-migration
 ```bash
 TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-pg_dump -Fc --no-owner --no-acl -d postgres -f "/backup/varejomix_pre_m01_${TIMESTAMP}.dump"
+mkdir -p /opt/varejomix-v2/backups
+pg_dump -Fc --no-owner --no-acl -d postgres -f "/opt/varejomix-v2/backups/pre_m01_${TIMESTAMP}.dump"
+sha256sum "/opt/varejomix-v2/backups/pre_m01_${TIMESTAMP}.dump" > "/opt/varejomix-v2/backups/pre_m01_${TIMESTAMP}.dump.sha256"
 ```
 
-### 5.2 Validação de restore (sempre em instância isolada)
-Testar o `.dump` em banco temporário descartável antes de considerar o backup válido (`pg_restore --list` e restauração em banco de teste).
+### Passo 3 — Teste de restauração isolado
+Validar o artefato em banco temporário descartável antes de tocar no ambiente alvo:
+```bash
+pg_restore --list "/opt/varejomix-v2/backups/pre_m01_${TIMESTAMP}.dump" > /dev/null
+# Restaurar em banco temporário isolado (nunca no banco principal) e checar contagem de tabelas
+```
 
-### 5.3 Estratégia de rollback seguro
-- **Não** executar restauração destrutiva automática sobre dados operacionais.
-- Em caso de falha durante a janela inicial de implantação (sem dados de produção gravados), o rollback deve ser feito via migration reversa explícita revisada por DBA ou restore controlado após snapshot e parada da aplicação.
-- Após entrada de dados reais de movimentação, correções de saldo devem usar exclusivamente lançamentos compensatórios (`private.stock_adjustment`), preservando a imutabilidade de `public.stock_movements`.
+### Passo 4 — Aplicação controlada das 5 migrations
+Aplicar com `ON_ERROR_STOP=1` na ordem exata:
+1. `20261128000100_init_schemas_and_rbac.sql` → verificar criação de `private`, `admin_users` e `private.has_admin_role`.
+2. `20261128000200_create_catalog_tables.sql` → verificar 5 tabelas de catálogo, índices parciais de imagem principal e constraints monetárias/dimensionais.
+3. `20261128000300_create_inventory_tables.sql` → verificar 4 tabelas de estoque e trigger statement-level `trg_stock_movements_prevent_mutation`.
+4. `20261128000400_rls_policies_and_views.sql` → verificar `rowsecurity = true` em todas as 10 tabelas e view `storefront_variants_v`.
+5. `20261128000500_transactional_inventory_functions.sql` → verificar as 6 funções em `private` com `prosecdef = true` e `proconfig` contendo `search_path=pg_catalog`.
+
+### Passo 5 — Testes de permissões por role pós-aplicação
+Rodar verificação controlada por `anon` e `authenticated` (usando `BEGIN; ... ROLLBACK;` ou suíte `01_schema_rls_inventory_tests.sql` somente em staging/descartável), confirmando:
+- `anon` lê `storefront_variants_v` sem `cost_cents`.
+- `anon` e `authenticated` recebem `permission denied` em `private.*` e `inventory_balances`.
+- `PostgREST` retorna `404` / não lista `private`.
+
+### Passo 6 — Resposta a falhas (sem restore destrutivo automático)
+- **Se falhar durante uma migration individual (`BEGIN ... COMMIT`):** a transação da migration é abortada automaticamente pelo PostgreSQL; **não** restaurar dump automaticamente. Inspecionar o erro, corrigir em nova revisão e reavaliar estado do schema.
+- **Se houver problema lógico após aplicação (antes de dados reais):** aplicar migration reversa revisada por DBA.
+- **Após dados operacionais reais:** nunca apagar `stock_movements`; ajustar saldos apenas via `private.stock_adjustment` com justificativa auditável.
+
+### Passo 7 — Estratégia de backup externo criptografado para produção
+- Dump lógico diário (`pg_dump -Fc`) + checksum SHA-256.
+- Criptografia em repouso antes do envio externo (ex.: `age` ou `gpg` com chave pública offline/cofre de segredos).
+- Envio automático para object storage externo isolado da mesma VPS (com versionamento e retenção mínima de 30 dias).
+- Teste mensal automatizado de restauração em instância descartável para garantir RPO/RTO reais.
+- **Nota:** Nenhum scheduler de backup ou de expiração (`private.release_expired_reservations`) foi implantado nesta etapa.

@@ -1,8 +1,7 @@
 -- VarejoMix V2 — Migration 0005: Funções transacionais isoladas de estoque (schema private)
 -- Todas as funções executam em transação atômica, com SET search_path = pg_catalog,
 -- bloqueio FOR UPDATE, locks de idempotência e EXECUTE revogado de PUBLIC, anon e authenticated.
-
-BEGIN;
+-- Executar sob `psql --single-transaction -v ON_ERROR_STOP=1`.
 
 -- 1. Entrada auditável de estoque
 CREATE OR REPLACE FUNCTION private.stock_entry(
@@ -826,5 +825,3 @@ GRANT EXECUTE ON FUNCTION private.cancel_reservation(uuid, text, uuid) TO servic
 
 REVOKE ALL ON FUNCTION private.release_expired_reservations(integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.release_expired_reservations(integer) TO service_role;
-
-COMMIT;

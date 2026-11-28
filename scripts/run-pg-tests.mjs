@@ -68,8 +68,8 @@ function buildPsqlCommand(args) {
   };
 }
 
-function runPsqlSqlSync(sqlText, label) {
-  const { cmd, cmdArgs } = buildPsqlCommand([]);
+function runPsqlSqlSync(sqlText, label, extraArgs = []) {
+  const { cmd, cmdArgs } = buildPsqlCommand(extraArgs);
   const result = spawnSync(cmd, cmdArgs, {
     input: sqlText,
     encoding: "utf8",
@@ -277,7 +277,21 @@ async function main() {
     runPsqlFile(BOOTSTRAP_SQL_PATH, "bootstrap Supabase stubs em banco descartável");
   }
 
-  if (process.env.APPLY_MIGRATIONS === "1") {
+  if (process.env.APPLY_MIGRATIONS_ATOMIC === "1") {
+    const migrations = fs
+      .readdirSync(MIGRATIONS_DIR)
+      .filter((name) => name.endsWith(".sql"))
+      .sort();
+    const combinedSql = migrations
+      .map((file) => fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"))
+      .join("\n\n");
+    console.log(
+      `Aplicando ${migrations.length} migrations em transação única (--single-transaction)...`,
+    );
+    runPsqlSqlSync(combinedSql, "migrations em transação única", [
+      "--single-transaction",
+    ]);
+  } else if (process.env.APPLY_MIGRATIONS === "1") {
     const migrations = fs
       .readdirSync(MIGRATIONS_DIR)
       .filter((name) => name.endsWith(".sql"))

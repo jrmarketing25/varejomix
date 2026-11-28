@@ -1,7 +1,6 @@
 -- VarejoMix V2 — Migration 0002: Entidades comerciais de catálogo
 -- Preços e custos sempre em centavos inteiros; peso e dimensões obrigatórios para cotação real.
-
-BEGIN;
+-- Executar sob `psql --single-transaction -v ON_ERROR_STOP=1`.
 
 CREATE TABLE IF NOT EXISTS public.categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -159,5 +158,3 @@ CREATE TRIGGER trg_product_images_touch_updated_at
   BEFORE UPDATE ON public.product_images
   FOR EACH ROW
   EXECUTE FUNCTION private.touch_updated_at();
-
-COMMIT;

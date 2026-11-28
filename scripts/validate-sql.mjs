@@ -34,6 +34,10 @@ function stripSqlComments(sql) {
     .replace(/--.*$/gm, "");
 }
 
+function stripDollarQuotedBodies(sql) {
+  return sql.replace(/\$\$[\s\S]*?\$\$|\$[a-zA-Z_][a-zA-Z0-9_]*\$[\s\S]*?\$[a-zA-Z_][a-zA-Z0-9_]*\$/g, " ");
+}
+
 function checkBalancedDelimiters(fileName, sql) {
   const errors = [];
   const cleaned = stripSqlComments(sql);
@@ -109,6 +113,15 @@ function main() {
 
     if (/\b(CREATE|ALTER|DROP)\s+(TABLE|FUNCTION|TRIGGER|POLICY)\s+(auth|storage|realtime)\./i.test(content)) {
       errors.push(`${file}: alteração proibida em schema interno do Supabase (auth/storage/realtime).`);
+    }
+
+    const topLevelSql = stripDollarQuotedBodies(stripSqlComments(content));
+    if (/^\s*(BEGIN|COMMIT|ROLLBACK)\s*;/im.test(topLevelSql)) {
+      errors.push(`${file}: contém BEGIN/COMMIT/ROLLBACK de nível superior; migrations devem rodar juntas sob --single-transaction.`);
+    }
+
+    if (/\b(CREATE\s+(UNIQUE\s+)?INDEX\s+CONCURRENTLY|VACUUM|ALTER\s+SYSTEM)\b/i.test(topLevelSql)) {
+      errors.push(`${file}: comando incompatível com execução em transação única (--single-transaction).`);
     }
   }
 

@@ -4,8 +4,7 @@
 -- 2. Leitura pública somente de categorias/marcas ativas e produtos publicados com variantes/imagens vendáveis.
 -- 3. cost_cents nunca exposto para anon ou authenticated comum.
 -- 4. Nenhuma permissão direta de escrita para anon ou authenticated.
-
-BEGIN;
+-- Executar sob `psql --single-transaction -v ON_ERROR_STOP=1`.
 
 ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
@@ -256,5 +255,3 @@ WHERE pv.is_active = true
 
 REVOKE ALL ON TABLE public.storefront_variants_v FROM PUBLIC;
 GRANT SELECT ON TABLE public.storefront_variants_v TO anon, authenticated, service_role;
-
-COMMIT;

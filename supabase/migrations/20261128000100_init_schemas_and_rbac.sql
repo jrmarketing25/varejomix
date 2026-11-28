@@ -1,9 +1,7 @@
 -- VarejoMix V2 — Migration 0001: Schema privado interno e base de RBAC administrativo
 -- IMPORTANTE: Não modificar schemas internos do Supabase (auth, storage, realtime).
--- Este arquivo prepara apenas o schema privado "private" (não exposto via PostgREST)
--- e a tabela public.admin_users para autorização server-side futura.
-
-BEGIN;
+-- Executar o conjunto de migrations 0001..0005 sob uma única transação:
+-- psql --single-transaction -v ON_ERROR_STOP=1
 
 CREATE SCHEMA IF NOT EXISTS private;
 
@@ -69,5 +67,3 @@ $$;
 
 REVOKE ALL ON FUNCTION private.has_admin_role(uuid, text[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION private.has_admin_role(uuid, text[]) TO service_role;
-
-COMMIT;

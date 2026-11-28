@@ -1,7 +1,6 @@
 -- VarejoMix V2 — Migration 0003: Estoque próprio, saldos, ledger imutável e reservas
 -- Sem exclusão em cascata de dados operacionais; stock_movements é append-only.
-
-BEGIN;
+-- Executar sob `psql --single-transaction -v ON_ERROR_STOP=1`.
 
 CREATE TABLE IF NOT EXISTS public.inventory_locations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -135,5 +134,3 @@ CREATE TRIGGER trg_stock_reservations_touch_updated_at
   BEFORE UPDATE ON public.stock_reservations
   FOR EACH ROW
   EXECUTE FUNCTION private.touch_updated_at();
-
-COMMIT;

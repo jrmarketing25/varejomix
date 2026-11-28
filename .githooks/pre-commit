@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+# Bloqueia arquivos sensíveis no stage (permite apenas .env.example)
+FORBIDDEN_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)\.env(\.|$)|\.(key|pem)$|(^|/)secrets/' | grep -vE '(^|/)\.env\.example$' || true)
+if [ -n "$FORBIDDEN_FILES" ]; then
+  echo "BLOQUEIO [pre-commit]: arquivo sensível detectado no stage:"
+  echo "$FORBIDDEN_FILES"
+  exit 1
+fi
+
+# Bloqueia vazamento de tokens/segredos no conteúdo staged (ignora arquivos em .githooks/)
+STAGED_NON_HOOKS=$(git diff --cached --name-only --diff-filter=ACM | grep -v '^\.githooks/' || true)
+if [ -n "$STAGED_NON_HOOKS" ]; then
+  if git diff --cached -U0 -- $STAGED_NON_HOOKS | grep -E '^\+.*(eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}|sb_secret_[A-Za-z0-9_-]+|sbp_[A-Za-z0-9]+|SUPABASE_SERVICE_ROLE_KEY=[^[:space:]#]+)' >/dev/null 2>&1; then
+    echo "BLOQUEIO [pre-commit]: possível chave secreta ou JWT detectado nas alterações staged."
+    exit 1
+  fi
+fi
+
+exit 0

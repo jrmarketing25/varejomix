@@ -1,0 +1,14 @@
+#!/bin/sh
+
+# Sincroniza automaticamente cada novo commit com o repositório GitHub (origin)
+if git remote get-url origin >/dev/null 2>&1; then
+  CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
+  if [ -n "$CURRENT_BRANCH" ] && [ "$CURRENT_BRANCH" != "HEAD" ]; then
+    echo "[post-commit] Enviando $CURRENT_BRANCH para origin..."
+    if ! git push -u origin "$CURRENT_BRANCH"; then
+      echo "[post-commit] AVISO: commit salvo localmente, mas falhou o push automático para origin."
+    fi
+  fi
+fi
+
+exit 0

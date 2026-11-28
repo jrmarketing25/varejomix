@@ -44,7 +44,9 @@
 ## 3. Plano Seguro de Implantação na HospedeAqui
 
 ### Passo 1 — Inspeção prévia somente leitura
-Executar as consultas de [00-readonly-inspection-hospedeaqui.sql](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/docs/supabase/00-readonly-inspection-hospedeaqui.sql) para confirmar versão do PostgreSQL, tabelas pré-existentes em `public`, roles (`anon`, `authenticated`, `service_role`), extensões e `PGRST_DB_SCHEMAS` (garantindo que `private` **não** está exposto).
+Executar as consultas de [00-readonly-inspection-hospedeaqui.sql](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/docs/supabase/00-readonly-inspection-hospedeaqui.sql) para confirmar versão real do PostgreSQL (não presumir PostgreSQL 17 sem checar remotamente), tabelas pré-existentes em `public`, roles (`anon`, `authenticated`, `service_role`), extensões, `PGRST_DB_SCHEMAS` (garantindo que `private` **não** está exposto) e recursos da VPS (`free -h`, `df -h`, `docker stats --no-stream`).
+
+> **Nota sobre testes locais:** Quando executados com `00_bootstrap_disposable_supabase_stubs.sql` em PostgreSQL puro, os stubs reproduzem apenas roles e `auth.uid()` básicos; mesmo com a imagem `public.ecr.aws/supabase/postgres`, o contêiner descartável local não substitui a validação de `PGRST_DB_SCHEMAS`, variáveis reais e rede do Supabase completo na HospedeAqui.
 
 ### Passo 2 — Backup completo pré-migration
 ```bash

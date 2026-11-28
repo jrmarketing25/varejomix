@@ -92,9 +92,9 @@ BEGIN
   v_before := v_balance.physical_qty;
   v_after := v_before + p_quantity;
 
-  UPDATE public.inventory_balances
+  UPDATE public.inventory_balances AS ib
   SET physical_qty = v_after
-  WHERE id = v_balance.id
+  WHERE ib.id = v_balance.id
   RETURNING * INTO v_balance;
 
   INSERT INTO public.stock_movements (
@@ -242,9 +242,9 @@ BEGIN
     RAISE EXCEPTION 'Saldo físico (%) não pode ficar abaixo do reservado (%).', v_after, v_balance.reserved_qty;
   END IF;
 
-  UPDATE public.inventory_balances
+  UPDATE public.inventory_balances AS ib
   SET physical_qty = v_after
-  WHERE id = v_balance.id
+  WHERE ib.id = v_balance.id
   RETURNING * INTO v_balance;
 
   INSERT INTO public.stock_movements (
@@ -394,10 +394,10 @@ BEGIN
     RAISE EXCEPTION 'Estoque insuficiente para reservar % unidade(s) da variante %.', p_quantity, p_variant_id;
   END IF;
 
-  UPDATE public.inventory_balances
-  SET reserved_qty = reserved_qty + p_quantity
-  WHERE id = v_balance.id
-    AND (physical_qty - reserved_qty) >= p_quantity
+  UPDATE public.inventory_balances AS ib
+  SET reserved_qty = ib.reserved_qty + p_quantity
+  WHERE ib.id = v_balance.id
+    AND (ib.physical_qty - ib.reserved_qty) >= p_quantity
   RETURNING * INTO v_balance;
 
   IF NOT FOUND THEN
@@ -554,17 +554,17 @@ BEGIN
       RAISE EXCEPTION 'Inconsistência de saldo ao confirmar reserva %.', p_reservation_id;
     END IF;
 
-    UPDATE public.inventory_balances
+    UPDATE public.inventory_balances AS ib
     SET physical_qty = v_after,
-        reserved_qty = reserved_qty - v_res.quantity
-    WHERE id = v_balance.id
+        reserved_qty = ib.reserved_qty - v_res.quantity
+    WHERE ib.id = v_balance.id
     RETURNING * INTO v_balance;
 
-    UPDATE public.stock_reservations
+    UPDATE public.stock_reservations AS sr
     SET status = 'confirmed',
         confirmed_at = pg_catalog.now(),
-        notes = COALESCE(notes, '') || pg_catalog.format(' | payment_ref=%s', p_payment_reference)
-    WHERE id = v_res.id;
+        notes = COALESCE(sr.notes, '') || pg_catalog.format(' | payment_ref=%s', p_payment_reference)
+    WHERE sr.id = v_res.id;
 
     INSERT INTO public.stock_movements (
       variant_id,
@@ -611,21 +611,21 @@ BEGIN
       v_before := v_balance.physical_qty;
       v_after := v_before - v_res.quantity;
 
-      UPDATE public.inventory_balances
+      UPDATE public.inventory_balances AS ib
       SET physical_qty = v_after
-      WHERE id = v_balance.id
-        AND (physical_qty - reserved_qty) >= v_res.quantity
+      WHERE ib.id = v_balance.id
+        AND (ib.physical_qty - ib.reserved_qty) >= v_res.quantity
       RETURNING * INTO v_balance;
 
       IF NOT FOUND THEN
         RAISE EXCEPTION 'Concorrência ao baixar pagamento tardio da reserva %.', p_reservation_id;
       END IF;
 
-      UPDATE public.stock_reservations
+      UPDATE public.stock_reservations AS sr
       SET status = 'confirmed',
           confirmed_at = pg_catalog.now(),
-          notes = COALESCE(notes, '') || pg_catalog.format(' | late_payment_commit payment_ref=%s', p_payment_reference)
-      WHERE id = v_res.id;
+          notes = COALESCE(sr.notes, '') || pg_catalog.format(' | late_payment_commit payment_ref=%s', p_payment_reference)
+      WHERE sr.id = v_res.id;
 
       INSERT INTO public.stock_movements (
         variant_id,
@@ -667,10 +667,10 @@ BEGIN
     END IF;
 
     -- Sem saldo suficiente: NÃO permitir estoque negativo; sinalizar conflito para reembolso/triagem
-    UPDATE public.stock_reservations
+    UPDATE public.stock_reservations AS sr
     SET status = 'expired_payment_conflict',
-        notes = COALESCE(notes, '') || pg_catalog.format(' | expired_payment_conflict payment_ref=%s', p_payment_reference)
-    WHERE id = v_res.id;
+        notes = COALESCE(sr.notes, '') || pg_catalog.format(' | expired_payment_conflict payment_ref=%s', p_payment_reference)
+    WHERE sr.id = v_res.id;
 
     RETURN QUERY SELECT
       v_res.id,
@@ -736,22 +736,22 @@ BEGIN
     RAISE EXCEPTION 'Reserva % já confirmada; devolução após baixa exige lançamento de estorno/retorno.', p_reservation_id;
   END IF;
 
-  UPDATE public.inventory_balances
-  SET reserved_qty = reserved_qty - v_res.quantity
-  WHERE id = v_balance.id
-    AND reserved_qty >= v_res.quantity
+  UPDATE public.inventory_balances AS ib
+  SET reserved_qty = ib.reserved_qty - v_res.quantity
+  WHERE ib.id = v_balance.id
+    AND ib.reserved_qty >= v_res.quantity
   RETURNING * INTO v_balance;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Saldo reservado insuficiente para liberar reserva %.', p_reservation_id;
   END IF;
 
-  UPDATE public.stock_reservations
+  UPDATE public.stock_reservations AS sr
   SET status = 'cancelled',
       cancelled_at = pg_catalog.now(),
-      actor_user_id = COALESCE(p_actor_user_id, actor_user_id),
-      notes = COALESCE(notes, '') || pg_catalog.format(' | cancelled: %s', COALESCE(p_reason, 'sem motivo'))
-  WHERE id = v_res.id;
+      actor_user_id = COALESCE(p_actor_user_id, sr.actor_user_id),
+      notes = COALESCE(sr.notes, '') || pg_catalog.format(' | cancelled: %s', COALESCE(p_reason, 'sem motivo'))
+  WHERE sr.id = v_res.id;
 
   RETURN QUERY SELECT
     v_res.id,
@@ -787,18 +787,18 @@ BEGIN
     LIMIT p_batch_limit
     FOR UPDATE SKIP LOCKED
   LOOP
-    UPDATE public.inventory_balances
-    SET reserved_qty = reserved_qty - v_rec.quantity
-    WHERE variant_id = v_rec.variant_id
-      AND location_id = v_rec.location_id
-      AND reserved_qty >= v_rec.quantity;
+    UPDATE public.inventory_balances AS ib
+    SET reserved_qty = ib.reserved_qty - v_rec.quantity
+    WHERE ib.variant_id = v_rec.variant_id
+      AND ib.location_id = v_rec.location_id
+      AND ib.reserved_qty >= v_rec.quantity;
 
     IF FOUND THEN
-      UPDATE public.stock_reservations
+      UPDATE public.stock_reservations AS sr
       SET status = 'expired',
           expired_at = pg_catalog.now()
-      WHERE id = v_rec.id
-        AND status = 'active';
+      WHERE sr.id = v_rec.id
+        AND sr.status = 'active';
 
       v_count := v_count + 1;
     END IF;

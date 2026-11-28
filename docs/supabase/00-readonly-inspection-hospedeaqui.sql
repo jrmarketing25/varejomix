@@ -45,6 +45,9 @@ SELECT
     WHERE n.nspname = 'auth' AND p.proname = 'uid'
   ) AS has_auth_uid;
 
--- 7. Verificação externa no contêiner PostgREST na VPS (executar no shell da VPS, somente leitura):
+-- 7. Comandos SOMENTE LEITURA na VPS HospedeAqui (executar manualmente antes do deploy):
+-- 7.1 Schemas expostos pelo PostgREST (confirmar que 'public' está exposto e 'private' NÃO está):
 -- docker inspect <container_rest> --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -E 'PGRST_DB_SCHEMAS|PGRST_DB_ANON_ROLE'
--- Confirmar que PGRST_DB_SCHEMAS contém 'public' e NÃO contém 'private'.
+--
+-- 7.2 Recursos disponíveis da VPS (memória, disco e consumo dos contêineres):
+-- free -h && df -h && docker stats --no-stream

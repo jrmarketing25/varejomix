@@ -4,8 +4,8 @@ import { cookies } from "next/headers";
 import { getPublicSupabaseEnv } from "./env";
 
 /**
- * Cria cliente Supabase server-side respeitando cookies de sessão do Next.js App Router.
- * Não utiliza service_role; operações privilegiadas ficarão isoladas após aprovação da fase de banco.
+ * Cria cliente Supabase server-side para contextos com sessão do usuário (cookies Next.js).
+ * Utiliza apenas a chave pública; nunca envia service_role para este fluxo.
  */
 export async function createServerSupabaseClient(): Promise<SupabaseClient | null> {
   const env = getPublicSupabaseEnv();
@@ -32,7 +32,8 @@ export async function createServerSupabaseClient(): Promise<SupabaseClient | nul
             cookieStore.set(name, value, options);
           });
         } catch {
-          // Ignorado em Server Components onde cookies são somente leitura.
+          // Ignorado em Server Components onde cookies são somente leitura;
+          // a renovação de tokens de sessão é garantida pelo middleware.
         }
       },
     },

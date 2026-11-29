@@ -60,35 +60,20 @@ A tabela `public.admin_users` restringe `role` aos cinco papéis abaixo (`CHECK`
 
 ---
 
-## 5. Estratégia Segura de Provisionamento do Administrador Inicial
+## 5. Estratégia Segura de Provisionamento do Administrador Inicial (`/admin/cadastro`)
 
 > [!IMPORTANT]
-> **Regra de Fase Atual:** Nenhum usuário administrativo foi criado ou promovido nesta etapa.
+> **Regra de Fase Atual:** Nenhum usuário administrativo foi criado ou promovido remotamente nesta etapa, e a Migration `0007` ainda aguarda autorização explícita para aplicação na HospedeAqui.
 
-Quando a criação do primeiro administrador for explicitamente autorizada, seguir rigorosamente as etapas **A–F** abaixo (nunca usar `INSERT` direto em `auth.users`, nunca gravar senhas padrão ou e-mails fictícios no Git):
+O fluxo autônomo seguro implementado na rota `/admin/cadastro` (`POST /api/admin/auth/bootstrap`) elimina a necessidade de acesso manual ao Supabase Studio mantendo proteção estrita:
 
-1. **A) Criar ou identificar usuário real no Supabase Auth:**
-   - Criar o operador exclusivamente via **Supabase Studio** da instância VarejoMix (`Authentication -> Users -> Add user`) ou via **Auth Admin API** server-side autenticada (com e-mail corporativo real e senha forte exclusiva, sem auto-cadastro público).
-2. **B) Verificar o UUID gerado em `auth.users`:**
-   - Confirmar o `id` (UUID) real emitido pelo GoTrue na tela do Studio ou via consulta somente leitura no contêiner `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db`:
-     ```sql
-     SELECT id, email, email_confirmed_at, created_at
-     FROM auth.users
-     WHERE email = '<EMAIL_REAL_DO_OPERADOR>';
-     ```
-3. **C) Registrar o UUID em `public.admin_users` mediante aprovação explícita:**
-   ```sql
-   BEGIN;
-   INSERT INTO public.admin_users (user_id, role, is_active, granted_by)
-   VALUES ('<UUID_REAL_AUTH_USERS>', 'admin', true, '<UUID_REAL_AUTH_USERS>');
-   COMMIT;
-   ```
-4. **D) Testar login e logout reais no painel (`/admin/login` -> `/admin`):**
-   - Validar entrada com e-mail e senha reais, carregamento do dashboard real e encerramento completo de sessão (`POST /api/admin/auth/logout`).
-5. **E) Confirmar bloqueio de conta comum sem papel administrativo:**
-   - Autenticar um usuário comum presente apenas em `auth.users` (ausente em `public.admin_users`) e confirmar bloqueio com HTTP `403` e tela `Conta sem vínculo administrativo`.
-6. **F) Confirmar bloqueio de conta administrativa inativa (`is_active = false`):**
-   - Confirmar que a política `admin_users_read_self` e `getVerifiedAdmin()` retornam `403 not_admin` quando `is_active = false`.
+1. **Credencial única de instalação (server-only):** requer `ADMIN_BOOTSTRAP_SECRET` (mínimo 32 caracteres aleatórios) e `SUPABASE_SERVICE_ROLE_KEY` configurados exclusivamente no servidor, além da Migration `0007` (`admin_bootstrap_state`, `auth_rate_limits`, `admin_audit_logs` e RPCs atômicas) aplicada.
+2. **Não enumeração pública:** nem `/admin/cadastro` nem `POST /api/admin/auth/bootstrap` revelam publicamente se já existe administrador cadastrado (`403` genérico para segredo inválido, concorrência ou instalação já concluída).
+3. **Rate limiting persistente fail-closed:** `admin_check_rate_limit` bloqueia tentativas repetidas em PostgreSQL (`5` tentativas / `15` min por hash de IP). Se a camada persistente estiver indisponível, o endpoint falha fechado (`503`).
+4. **Lock singleton e concorrência:** `admin_claim_bootstrap` usa `SELECT ... FOR UPDATE` na linha única de `public.admin_bootstrap_state`, permitindo no máximo uma requisição simultânea.
+5. **Criação oficial no Auth e compensação de falhas:** cria o usuário via `auth.admin.createUser` com `email_confirm: true` **restrito exclusivamente** ao bootstrap autorizado (compensando a ausência atual de SMTP transacional sem desativar confirmação globalmente). Em caso de falha na gravação em PostgreSQL, o backend chama `auth.admin.deleteUser(userId)` e `admin_release_bootstrap_lock(...)` sem deixar contas órfãs.
+6. **Fechamento definitivo e recuperação operacional:** `admin_complete_bootstrap` grava `role = 'admin'`, `is_active = true`, sela `admin_bootstrap_state.status = 'completed'` e registra evento `bootstrap.completed` em `public.admin_audit_logs` (append-only). A remoção ou desativação posterior de administradores **nunca** reabre `/admin/cadastro`; eventual recuperação de desastre exige intervenção operacional autenticada no servidor.
+7. **Pós-instalação imediata:** remover `ADMIN_BOOTSTRAP_SECRET` do ambiente após concluir o primeiro cadastro e validar login/logout e proteção RBAC em `/admin/usuarios`.
 
 ---
 

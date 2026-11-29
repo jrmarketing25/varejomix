@@ -1,5 +1,86 @@
 import { z } from "zod";
-import type { AdminRole } from "@/lib/admin/roles";
+import { ADMIN_ROLES, type AdminRole } from "@/lib/admin/roles";
+
+export const PASSWORD_REQUIREMENT_CHECKS = [
+  { id: "min_length", label: "Mínimo de 12 caracteres", test: (v: string) => v.length >= 12 },
+  { id: "upper", label: "Pelo menos 1 letra maiúscula", test: (v: string) => /[A-Z]/.test(v) },
+  { id: "lower", label: "Pelo menos 1 letra minúscula", test: (v: string) => /[a-z]/.test(v) },
+  { id: "digit", label: "Pelo menos 1 número", test: (v: string) => /\d/.test(v) },
+  {
+    id: "special",
+    label: "Pelo menos 1 caractere especial",
+    test: (v: string) => /[^A-Za-z0-9\s]/.test(v),
+  },
+] as const;
+
+export const strongAdminPasswordSchema = z
+  .string()
+  .min(12, "A senha deve ter pelo menos 12 caracteres.")
+  .max(128, "A senha excede o limite de 128 caracteres.")
+  .refine((v) => /[A-Z]/.test(v), "A senha deve conter ao menos 1 letra maiúscula.")
+  .refine((v) => /[a-z]/.test(v), "A senha deve conter ao menos 1 letra minúscula.")
+  .refine((v) => /\d/.test(v), "A senha deve conter ao menos 1 número.")
+  .refine(
+    (v) => /[^A-Za-z0-9\s]/.test(v),
+    "A senha deve conter ao menos 1 caractere especial.",
+  );
+
+export const adminBootstrapSchema = z
+  .object({
+    fullName: z
+      .string()
+      .trim()
+      .min(3, "Informe seu nome completo.")
+      .max(120, "Nome completo muito longo."),
+    email: z
+      .string()
+      .trim()
+      .min(1, "Informe o e-mail do proprietário.")
+      .email("Informe um e-mail válido.")
+      .max(254, "E-mail inválido."),
+    password: strongAdminPasswordSchema,
+    confirmPassword: z.string().min(1, "Confirme sua senha."),
+    bootstrapSecret: z
+      .string()
+      .trim()
+      .min(16, "Informe a chave de autorização da instalação.")
+      .max(256, "Chave de autorização inválida."),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "A confirmação de senha não confere.",
+  });
+
+export type AdminBootstrapInput = z.infer<typeof adminBootstrapSchema>;
+
+export const adminCreateOperatorSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(3, "Informe o nome completo do operador.")
+    .max(120, "Nome muito longo."),
+  email: z
+    .string()
+    .trim()
+    .min(1, "Informe o e-mail do operador.")
+    .email("Informe um e-mail válido.")
+    .max(254, "E-mail inválido."),
+  password: strongAdminPasswordSchema,
+  role: z.enum(ADMIN_ROLES),
+});
+
+export const adminUpdateOperatorSchema = z.object({
+  role: z.enum(ADMIN_ROLES),
+  isActive: z.boolean(),
+  displayName: z
+    .string()
+    .trim()
+    .min(3, "Nome deve ter pelo menos 3 caracteres.")
+    .max(120, "Nome muito longo.")
+    .optional(),
+});
+
+export const adminUuidSchema = z.string().uuid("Identificador de operador inválido.");
 
 export const adminLoginSchema = z.object({
   email: z

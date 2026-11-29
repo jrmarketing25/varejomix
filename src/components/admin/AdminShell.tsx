@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Tag,
   Ticket,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -44,6 +45,7 @@ const NAV_ICONS: Record<AdminNavIconKey, typeof LayoutDashboard> = {
   customers: Users,
   coupons: Ticket,
   banners: ImageIcon,
+  operators: UserCog,
   settings: Settings,
 };
 

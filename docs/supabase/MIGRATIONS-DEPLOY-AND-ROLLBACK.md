@@ -28,6 +28,7 @@ As migrations comerciais foram aplicadas em transação única PostgreSQL (`--si
 | 4 | `supabase/migrations/20261128000400_rls_policies_and_views.sql` | `e1e3f575cb332fc0ecab14b508738defe8ab3d7e018ae1f9ea86a9af2d0d22b1` | **Aplicada** (`2026-11-28T22:15:40Z`, commit `6b43c87`) |
 | 5 | `supabase/migrations/20261128000500_transactional_inventory_functions.sql` | `879282f2ee256b46b3957c284c986254c6278ab6fc38d63df231895b2c514975` | **Aplicada** (`2026-11-28T22:15:40Z`, commit `6b43c87`) |
 | 6 | `supabase/migrations/20261128000600_harden_storefront_variants_view_grants.sql` | `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3` | **Aplicada** (`2026-11-28T22:55:21Z`, commit `f7bb8b0`) |
+| 7 | `supabase/migrations/20261129000100_admin_bootstrap_rate_limit_and_audit.sql` | `49952be9cf72854f4e962fd11c9279fd4aebeb848dea6552fa2318b43a82e4bf` | **Homologada localmente (pendente de autorização na VPS)** |
 
 ### Controle de Histórico no Banco (`supabase_migrations` vs `private.schema_migrations`)
 - **Verificação real no contêiner remoto:** a tabela `supabase_migrations.schema_migrations` **não existe** (`EXISTS = false`), pois `0001` a `0005` foram executadas manualmente via `psql --single-transaction` e não pelo Supabase CLI.

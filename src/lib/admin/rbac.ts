@@ -14,6 +14,7 @@ export type AdminNavIconKey =
   | "customers"
   | "coupons"
   | "banners"
+  | "operators"
   | "settings";
 
 export interface AdminNavItem {
@@ -117,6 +118,15 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     icon: "banners",
     allowedRoles: ["admin", "catalog"],
     phase: "planned",
+  },
+  {
+    href: "/admin/usuarios",
+    label: "Usuários",
+    shortLabel: "Usuários",
+    description: "Gestão de operadores administrativos, papéis RBAC e bloqueio de acesso.",
+    icon: "operators",
+    allowedRoles: ["admin"],
+    phase: "active",
   },
   {
     href: "/admin/configuracoes",

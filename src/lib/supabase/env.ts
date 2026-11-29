@@ -131,3 +131,22 @@ export function getServerSupabaseAdminEnv(): ServerSupabaseAdminEnv | null {
 
   return serverSupabaseAdminEnvSchema.parse({ url, serviceRoleKey });
 }
+
+/**
+ * Lê o segredo de uso único para autorização do cadastro inicial administrativo (/admin/cadastro).
+ * Exige mínimo de 32 caracteres aleatórios e nunca pode ser exposto ao navegador.
+ */
+export function getAdminBootstrapSecret(): string | null {
+  if (typeof window !== "undefined") {
+    throw new Error(
+      "ADMIN_BOOTSTRAP_SECRET só pode ser lido no servidor.",
+    );
+  }
+
+  const secret = process.env.ADMIN_BOOTSTRAP_SECRET?.trim();
+  if (!secret || secret.length < 32) {
+    return null;
+  }
+
+  return secret;
+}

@@ -7,6 +7,9 @@ const TESTS_DIR = path.join(ROOT_DIR, "supabase", "tests");
 
 const EXPECTED_PUBLIC_TABLES = [
   "admin_users",
+  "admin_bootstrap_state",
+  "auth_rate_limits",
+  "admin_audit_logs",
   "categories",
   "brands",
   "products",
@@ -26,6 +29,16 @@ const EXPECTED_PRIVATE_FUNCTIONS = [
   "private.confirm_reservation",
   "private.cancel_reservation",
   "private.release_expired_reservations",
+];
+
+const EXPECTED_SERVER_ONLY_PUBLIC_FUNCTIONS = [
+  "public.admin_check_rate_limit",
+  "public.admin_record_audit_log",
+  "public.admin_claim_bootstrap",
+  "public.admin_complete_bootstrap",
+  "public.admin_release_bootstrap_lock",
+  "public.admin_create_operator_link",
+  "public.admin_update_operator",
 ];
 
 function stripSqlComments(sql) {
@@ -150,7 +163,7 @@ function main() {
     }
   }
 
-  for (const fn of EXPECTED_PRIVATE_FUNCTIONS) {
+  for (const fn of [...EXPECTED_PRIVATE_FUNCTIONS, ...EXPECTED_SERVER_ONLY_PUBLIC_FUNCTIONS]) {
     const revokeRegex = new RegExp(
       `REVOKE\\s+ALL\\s+ON\\s+FUNCTION\\s+${fn.replace(".", "\\.")}\\([^)]*\\)\\s+FROM\\s+PUBLIC,\\s*anon,\\s*authenticated`,
       "i",

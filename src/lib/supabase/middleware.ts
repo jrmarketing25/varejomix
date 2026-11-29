@@ -21,14 +21,15 @@ export async function updateSupabaseSession(
 ): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   const isAdminPage = pathname.startsWith("/admin");
-  const isAdminLoginPage = pathname === "/admin/login";
+  const isPublicAdminPage =
+    pathname === "/admin/login" || pathname === "/admin/cadastro";
   const isAdminRoute = isAdminPage || pathname.startsWith("/api/admin");
 
   const hasSupabaseSessionCookie = request.cookies
     .getAll()
     .some((cookie) => cookie.name.startsWith("sb-"));
 
-  if (isAdminPage && !isAdminLoginPage && !hasSupabaseSessionCookie) {
+  if (isAdminPage && !isPublicAdminPage && !hasSupabaseSessionCookie) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/admin/login";
     loginUrl.search = "";

@@ -19,6 +19,53 @@ export const dynamic = "force-dynamic";
 const GENERIC_BOOTSTRAP_DENIED_MESSAGE =
   "Cadastro inicial não autorizado ou indisponível.";
 
+async function compensateBootstrapFailure(params: {
+  adminClient: NonNullable<ReturnType<typeof createSupabaseAdminClient>>;
+  lockToken: string;
+  createdAuthUserId: string | null;
+  failureReason: string;
+  ipHash: string;
+  userAgent: string;
+}): Promise<void> {
+  const { adminClient, lockToken, createdAuthUserId, failureReason, ipHash, userAgent } = params;
+
+  if (createdAuthUserId) {
+    let deleteSucceeded = false;
+    try {
+      const { error: deleteError } = await adminClient.auth.admin.deleteUser(createdAuthUserId);
+      deleteSucceeded = !deleteError;
+    } catch {
+      deleteSucceeded = false;
+    }
+
+    if (!deleteSucceeded) {
+      try {
+        await adminClient.rpc("admin_mark_bootstrap_compensation_failed", {
+          p_lock_token: lockToken,
+          p_orphan_user_id: createdAuthUserId,
+          p_failure_reason: failureReason,
+          p_ip_hash: ipHash,
+          p_user_agent: userAgent,
+        });
+      } catch {
+        // Sem vazamento de erro interno
+      }
+      return;
+    }
+  }
+
+  try {
+    await adminClient.rpc("admin_release_bootstrap_lock", {
+      p_lock_token: lockToken,
+      p_failure_reason: failureReason,
+      p_ip_hash: ipHash,
+      p_user_agent: userAgent,
+    });
+  } catch {
+    // Sem vazamento de erro interno
+  }
+}
+
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const { ipHash, userAgent } = extractClientFingerprint(request);
 
@@ -179,41 +226,33 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
 
     if (completeError || completed !== true) {
-      // Compensação obrigatória: remove usuário órfão do Supabase Auth e libera lock
-      await adminClient.auth.admin.deleteUser(createdAuthUserId);
-      await adminClient.rpc("admin_release_bootstrap_lock", {
-        p_lock_token: lockToken,
-        p_failure_reason: "db_complete_failed",
-        p_ip_hash: ipHash,
-        p_user_agent: userAgent,
+      await compensateBootstrapFailure({
+        adminClient,
+        lockToken,
+        createdAuthUserId,
+        failureReason: "db_complete_failed",
+        ipHash,
+        userAgent,
       });
 
       return NextResponse.json(
         {
           ok: false,
-          message: "Falha ao finalizar o vínculo administrativo. Nenhuma conta parcial foi mantida.",
+          message:
+            "Falha ao finalizar o vínculo administrativo. Nenhuma sessão foi liberada.",
         },
         { status: 500, headers: ADMIN_NO_STORE_HEADERS },
       );
     }
   } catch {
-    if (createdAuthUserId) {
-      try {
-        await adminClient.auth.admin.deleteUser(createdAuthUserId);
-      } catch {
-        // Sem vazamento de erro interno
-      }
-    }
-    try {
-      await adminClient.rpc("admin_release_bootstrap_lock", {
-        p_lock_token: lockToken,
-        p_failure_reason: "unexpected_exception",
-        p_ip_hash: ipHash,
-        p_user_agent: userAgent,
-      });
-    } catch {
-      // Sem vazamento de erro interno
-    }
+    await compensateBootstrapFailure({
+      adminClient,
+      lockToken,
+      createdAuthUserId,
+      failureReason: "unexpected_exception",
+      ipHash,
+      userAgent,
+    });
 
     return NextResponse.json(
       { ok: false, message: "Falha interna ao processar o cadastro inicial." },

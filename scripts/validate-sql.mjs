@@ -37,6 +37,7 @@ const EXPECTED_SERVER_ONLY_PUBLIC_FUNCTIONS = [
   "public.admin_claim_bootstrap",
   "public.admin_complete_bootstrap",
   "public.admin_release_bootstrap_lock",
+  "public.admin_mark_bootstrap_compensation_failed",
   "public.admin_create_operator_link",
   "public.admin_update_operator",
 ];

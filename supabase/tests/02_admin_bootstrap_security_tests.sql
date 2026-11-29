@@ -53,6 +53,35 @@ BEGIN
   SELECT public.admin_release_bootstrap_lock(v_claim.lock_token, 'auth_create_failed', 'ip1', 'ua-test') INTO v_released;
   ASSERT v_released = true, 'Compensação deve liberar lock pendente';
 
+  -- Simula processo travado com lease expirado -> novo claim deve recuperar com segurança
+  SELECT * INTO v_claim FROM public.admin_claim_bootstrap('hash_secret_expired', 60);
+  ASSERT v_claim.claimed = true;
+  UPDATE public.admin_bootstrap_state
+  SET locked_until = now() - interval '5 seconds'
+  WHERE id = true;
+  SELECT * INTO v_claim FROM public.admin_claim_bootstrap('hash_secret_reclaimed', 60);
+  ASSERT v_claim.claimed = true AND v_claim.reason = 'claimed',
+    'Claim após expiração de lease deve recuperar lock pendente';
+
+  -- Simula falha na compensação Auth -> quarentena permanente (compensation_required) bloqueia novo claim
+  SELECT public.admin_mark_bootstrap_compensation_failed(
+    v_claim.lock_token,
+    'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1',
+    'auth_delete_failed',
+    'ip1',
+    'ua-test'
+  ) INTO v_released;
+  ASSERT v_released = true, 'Quarentena de compensação deve ser registrada';
+
+  SELECT * INTO v_claim_dup FROM public.admin_claim_bootstrap('hash_secret_after_quarantine', 60);
+  ASSERT v_claim_dup.claimed = false AND v_claim_dup.reason = 'compensation_required',
+    'Bootstrap em compensation_required deve permanecer bloqueado';
+
+  -- Reseta estado apenas neste bloco de teste para testar o caminho feliz completo em seguida
+  UPDATE public.admin_bootstrap_state
+  SET status = 'pending', lock_token = NULL, locked_until = NULL, compensation_user_id = NULL
+  WHERE id = true;
+
   -- Confirma nenhum admin órfão após compensação
   ASSERT (SELECT count(*) FROM public.admin_users) = 0, 'Nenhum admin órfão após falha parcial';
 
@@ -74,6 +103,16 @@ BEGIN
   SELECT * INTO v_claim_dup FROM public.admin_claim_bootstrap('hash_secret_1', 60);
   ASSERT v_claim_dup.claimed = false AND v_claim_dup.reason = 'already_completed',
     'Bootstrap após conclusão deve permanecer bloqueado';
+
+  -- Quarentena não pode sobrescrever bootstrap concluído
+  SELECT public.admin_mark_bootstrap_compensation_failed(
+    'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1'::uuid,
+    'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1'::uuid,
+    'forged',
+    'ip-x',
+    'ua-x'
+  ) INTO v_released;
+  ASSERT v_released = false, 'Quarentena nunca pode sobrescrever estado completed';
 
   -- Registra evento adicional de auditoria e confirma imutabilidade append-only
   SELECT public.admin_record_audit_log(
@@ -226,6 +265,19 @@ BEGIN
   BEGIN
     PERFORM public.admin_claim_bootstrap('x', 60);
     RAISE EXCEPTION 'anon não pode chamar admin_claim_bootstrap';
+  EXCEPTION WHEN insufficient_privilege THEN
+    NULL;
+  END;
+
+  BEGIN
+    PERFORM public.admin_mark_bootstrap_compensation_failed(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1'::uuid,
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1'::uuid,
+      'hack',
+      'ip',
+      'ua'
+    );
+    RAISE EXCEPTION 'anon não pode chamar admin_mark_bootstrap_compensation_failed';
   EXCEPTION WHEN insufficient_privilege THEN
     NULL;
   END;

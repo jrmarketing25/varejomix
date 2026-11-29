@@ -185,15 +185,37 @@ export async function createAdminOperator(input: {
   );
 
   if (linkError) {
+    let deleteSucceeded = false;
     try {
-      await adminClient.auth.admin.deleteUser(targetUserId);
+      const { error: deleteErr } = await adminClient.auth.admin.deleteUser(targetUserId);
+      deleteSucceeded = !deleteErr;
     } catch {
-      // Sem vazamento de erro interno
+      deleteSucceeded = false;
     }
+
+    if (!deleteSucceeded) {
+      try {
+        await adminClient.rpc("admin_record_audit_log", {
+          p_actor_user_id: actor.userId,
+          p_actor_role: "admin",
+          p_action: "admin_user.compensation_failed",
+          p_entity_type: "auth.users",
+          p_entity_id: targetUserId,
+          p_ip_hash: input.ipHash,
+          p_user_agent: input.userAgent,
+          p_metadata: { reason: "delete_orphan_auth_user_failed" },
+        });
+      } catch {
+        // Sem vazamento de erro interno
+      }
+    }
+
     return {
       ok: false,
       status: 500,
-      message: "Falha ao vincular o novo operador. Nenhuma conta parcial foi mantida.",
+      message: deleteSucceeded
+        ? "Falha ao vincular o novo operador. Nenhuma conta parcial foi mantida."
+        : "Falha ao vincular operador e limpar usuário no Auth. Evento registrado na auditoria para remoção manual.",
     };
   }
 

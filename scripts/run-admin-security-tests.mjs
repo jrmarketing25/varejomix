@@ -146,11 +146,55 @@ async function main() {
   );
   console.log("- Serialização simultânea do rate limit persistente (2 conexões): OK");
 
-  // Limpeza final no banco descartável
+  // 2 conexões simultâneas tentando desativar os 2 únicos admins ativos (corrida último admin)
+  runPsqlSync(
+    `
+    INSERT INTO auth.users (id, email)
+    VALUES
+      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', 'conc-adm-1@local.invalid'),
+      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2', 'conc-adm-2@local.invalid')
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO public.admin_users (user_id, role, is_active, granted_by)
+    VALUES
+      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', 'admin', true, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1'),
+      ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2', 'admin', true, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1')
+    ON CONFLICT (user_id) DO UPDATE SET role = 'admin', is_active = true;
+    `,
+    "seed corrida ultimo admin",
+  );
+
+  const [admA, admB] = await Promise.all([
+    runPsqlAsync(
+      "SELECT public.admin_update_operator('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', 'admin', false, NULL, 'ip-c', 'ua-c');",
+    ),
+    runPsqlAsync(
+      "SELECT public.admin_update_operator('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2', 'admin', false, NULL, 'ip-c', 'ua-c');",
+    ),
+  ]);
+  const admSuccesses = [admA, admB].filter((r) => r.status === 0);
+  const admBlocked = [admA, admB].filter(
+    (r) => r.status !== 0 && r.stderr.includes("LAST_ACTIVE_ADMIN_PROTECTED"),
+  );
+  assert(
+    admSuccesses.length === 1 && admBlocked.length === 1,
+    `Esperado exatamente 1 sucesso e 1 bloqueio LAST_ACTIVE_ADMIN_PROTECTED na corrida simultânea, obtido: ${JSON.stringify([admA, admB])}`,
+  );
+  const remainingAdmins = runPsqlSync(
+    "SELECT count(*)::text FROM public.admin_users WHERE role = 'admin' AND is_active = true;",
+    "contagem admins ativos pos-corrida",
+    ["-At"],
+  );
+  assert(
+    remainingAdmins === "1",
+    `Esperado exatamente 1 admin ativo restante após corrida, obtido ${remainingAdmins}`,
+  );
+  console.log("- Corrida simultânea no último administrador ativo (2 conexões): OK (1 preservado, zero deadlock)");
+
+  // Limpeza do estado transacional reutilizável no banco descartável
   runPsqlSync(
     `
     UPDATE public.admin_bootstrap_state
-    SET status = 'pending', lock_token = NULL, locked_until = NULL, secret_hash_used = NULL, bootstrapped_user_id = NULL, completed_at = NULL
+    SET status = 'pending', lock_token = NULL, locked_until = NULL, secret_hash_used = NULL, bootstrapped_user_id = NULL, compensation_user_id = NULL, completed_at = NULL
     WHERE id = true;
     DELETE FROM public.auth_rate_limits WHERE bucket = 'conc_test';
     `,

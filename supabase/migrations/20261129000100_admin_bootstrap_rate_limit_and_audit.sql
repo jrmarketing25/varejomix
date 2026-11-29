@@ -10,11 +10,12 @@ ALTER TABLE public.admin_users
 -- 2. Estado persistente singleton do bootstrap inicial (impede reabertura automática)
 CREATE TABLE IF NOT EXISTS public.admin_bootstrap_state (
   id boolean PRIMARY KEY DEFAULT true CHECK (id = true),
-  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed')),
+  status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'in_progress', 'completed', 'compensation_required')),
   lock_token uuid,
   locked_until timestamptz,
   secret_hash_used text,
   bootstrapped_user_id uuid REFERENCES auth.users(id) ON DELETE RESTRICT,
+  compensation_user_id uuid,
   completed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -272,6 +273,11 @@ BEGIN
     RETURN;
   END IF;
 
+  IF v_state.status = 'compensation_required' THEN
+    RETURN QUERY SELECT false, 'compensation_required'::text, NULL::uuid;
+    RETURN;
+  END IF;
+
   -- Caso já exista registro administrativo prévio fora do fluxo de bootstrap, sela permanentemente
   IF EXISTS (SELECT 1 FROM public.admin_users) THEN
     UPDATE public.admin_bootstrap_state AS abs
@@ -450,6 +456,70 @@ $$;
 REVOKE ALL ON FUNCTION public.admin_release_bootstrap_lock(uuid, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_release_bootstrap_lock(uuid, text, text, text) TO service_role;
 
+-- 5.5B Quarentena explícita quando a compensação no Supabase Auth falhar (impede reabertura sobre conta órfã)
+CREATE OR REPLACE FUNCTION public.admin_mark_bootstrap_compensation_failed(
+  p_lock_token uuid,
+  p_orphan_user_id uuid,
+  p_failure_reason text,
+  p_ip_hash text,
+  p_user_agent text
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_state public.admin_bootstrap_state%ROWTYPE;
+BEGIN
+  SELECT abs.*
+  INTO v_state
+  FROM public.admin_bootstrap_state AS abs
+  WHERE abs.id = true
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_state.status <> 'in_progress' OR v_state.lock_token IS DISTINCT FROM p_lock_token THEN
+    RETURN false;
+  END IF;
+
+  UPDATE public.admin_bootstrap_state AS abs
+  SET status = 'compensation_required',
+      lock_token = NULL,
+      locked_until = NULL,
+      compensation_user_id = p_orphan_user_id
+  WHERE abs.id = true;
+
+  INSERT INTO public.admin_audit_logs (
+    actor_user_id,
+    actor_role,
+    action,
+    entity_type,
+    entity_id,
+    ip_hash,
+    user_agent,
+    metadata
+  )
+  VALUES (
+    NULL,
+    NULL,
+    'bootstrap.compensation_failed',
+    'admin_bootstrap_state',
+    'singleton',
+    p_ip_hash,
+    p_user_agent,
+    pg_catalog.jsonb_build_object(
+      'reason', COALESCE(p_failure_reason, 'unknown'),
+      'orphan_user_id', p_orphan_user_id::text
+    )
+  );
+
+  RETURN true;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_mark_bootstrap_compensation_failed(uuid, uuid, text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_mark_bootstrap_compensation_failed(uuid, uuid, text, text, text) TO service_role;
+
 -- 5.6 Vinculação controlada de novo operador administrativo por um admin ativo
 CREATE OR REPLACE FUNCTION public.admin_create_operator_link(
   p_actor_user_id uuid,
@@ -535,11 +605,12 @@ BEGIN
     RAISE EXCEPTION 'ACTOR_NOT_AUTHORIZED' USING ERRCODE = '42501';
   END IF;
 
-  -- Serializa alterações simultâneas envolvendo administradores ativos
+  -- Serializa alterações simultâneas envolvendo administradores ativos em ordem determinística
   PERFORM 1
   FROM public.admin_users AS au
   WHERE au.role = 'admin'
     AND au.is_active = true
+  ORDER BY au.user_id
   FOR UPDATE;
 
   SELECT au.*

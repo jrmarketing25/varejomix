@@ -70,10 +70,15 @@ O fluxo autônomo seguro implementado na rota `/admin/cadastro` (`POST /api/admi
 1. **Credencial única de instalação (server-only):** requer `ADMIN_BOOTSTRAP_SECRET` (mínimo 32 caracteres aleatórios) e `SUPABASE_SERVICE_ROLE_KEY` configurados exclusivamente no servidor, além da Migration `0007` (`admin_bootstrap_state`, `auth_rate_limits`, `admin_audit_logs` e RPCs atômicas) aplicada.
 2. **Não enumeração pública:** nem `/admin/cadastro` nem `POST /api/admin/auth/bootstrap` revelam publicamente se já existe administrador cadastrado (`403` genérico para segredo inválido, concorrência ou instalação já concluída).
 3. **Rate limiting persistente fail-closed:** `admin_check_rate_limit` bloqueia tentativas repetidas em PostgreSQL (`5` tentativas / `15` min por hash de IP). Se a camada persistente estiver indisponível, o endpoint falha fechado (`503`).
-4. **Lock singleton e concorrência:** `admin_claim_bootstrap` usa `SELECT ... FOR UPDATE` na linha única de `public.admin_bootstrap_state`, permitindo no máximo uma requisição simultânea.
-5. **Criação oficial no Auth e compensação de falhas:** cria o usuário via `auth.admin.createUser` com `email_confirm: true` **restrito exclusivamente** ao bootstrap autorizado (compensando a ausência atual de SMTP transacional sem desativar confirmação globalmente). Em caso de falha na gravação em PostgreSQL, o backend chama `auth.admin.deleteUser(userId)` e `admin_release_bootstrap_lock(...)` sem deixar contas órfãs.
+4. **Lock singleton e concorrência:** `admin_claim_bootstrap` usa `SELECT ... FOR UPDATE` na linha única de `public.admin_bootstrap_state`, permitindo no máximo uma requisição simultânea. Em caso de queda abrupta do processo com lock `in_progress`, o lease de `60s` (`locked_until`) expira automaticamente e permite nova tentativa apenas se `admin_users` continuar vazio e o estado não tiver sido selado.
+5. **Criação oficial no Auth, compensação e quarentena:** cria o usuário via `auth.admin.createUser` com `email_confirm: true` **restrito exclusivamente** ao bootstrap autorizado (compensando a ausência atual de SMTP transacional sem desativar confirmação globalmente). Em caso de falha na gravação em PostgreSQL, o backend tenta excluir o usuário recém-criado via `auth.admin.deleteUser(userId)`:
+   - Se a exclusão funcionar, chama `admin_release_bootstrap_lock(...)` voltando a `pending` sem contas órfãs.
+   - Se a exclusão falhar, chama `admin_mark_bootstrap_compensation_failed(...)`, colocando a instalação em quarentena permanente `compensation_required` e auditando `bootstrap.compensation_failed` com o `orphan_user_id` para saneamento manual antes de qualquer nova tentativa.
 6. **Fechamento definitivo e recuperação operacional:** `admin_complete_bootstrap` grava `role = 'admin'`, `is_active = true`, sela `admin_bootstrap_state.status = 'completed'` e registra evento `bootstrap.completed` em `public.admin_audit_logs` (append-only). A remoção ou desativação posterior de administradores **nunca** reabre `/admin/cadastro`; eventual recuperação de desastre exige intervenção operacional autenticada no servidor.
-7. **Pós-instalação imediata:** remover `ADMIN_BOOTSTRAP_SECRET` do ambiente após concluir o primeiro cadastro e validar login/logout e proteção RBAC em `/admin/usuarios`.
+7. **Pós-instalação imediata e Etapa 7 (Homologação Local com Backend Remoto):**
+   - Testar `/admin/cadastro` localmente contra a HospedeAqui apenas após autorização explícita e implantação da `0007`, fornecendo `SUPABASE_SERVICE_ROLE_KEY` e `ADMIN_BOOTSTRAP_SECRET` temporário apenas no servidor `.env.local` (nunca em logs, terminal ou frontend).
+   - Confirmar que a segunda chamada após conclusão recebe bloqueio (`403`) e remover imediatamente `ADMIN_BOOTSTRAP_SECRET` do ambiente.
+   - Validar em seguida login real (`/admin/login`), dashboard (`/admin`), gestão em `/admin/usuarios`, logout e proteção RBAC.
 
 ---
 
@@ -90,9 +95,9 @@ Inspeção realizada em `2026-11-29` no endpoint `/auth/v1/settings` (`HTTP 200`
 
 ---
 
-## 5C. Trilha de Auditoria Administrativa Planejada
+## 5C. Trilha de Auditoria Administrativa (Migration `0007`)
 
-O contrato tipado `AdminAuditEventContract` em [security.ts](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/src/lib/admin/security.ts) define os campos mínimos (`actorUserId`, `actorRole`, `action`, `entityType`, `entityId`, `ipHash`, `userAgent`, `metadata`, `occurredAt`) para criação futura de tabela append-only `public.admin_audit_logs` em migration dedicada antes das operações de escrita no catálogo e configurações.
+A tabela imutável append-only `public.admin_audit_logs` (homologada na Migration `0007` com trigger `trg_admin_audit_logs_prevent_mutation` e contrato `AdminAuditEventContract` em [security.ts](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/src/lib/admin/security.ts)) registra eventos de segurança sem segredos ou IPs em claro (`bootstrap.rejected_secret`, `bootstrap.failed_compensated`, `bootstrap.compensation_failed`, `bootstrap.completed`, `auth.login_denied_not_admin`, `admin_user.created`, `admin_user.updated` e `admin_user.compensation_failed`).
 
 ---
 

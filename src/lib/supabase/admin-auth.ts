@@ -1,44 +1,18 @@
+import {
+  ADMIN_ROLE_CAPABILITIES,
+  ADMIN_ROLES,
+  type AdminIdentity,
+  type AdminRole,
+} from "@/lib/admin/roles";
 import { getVerifiedUser } from "./auth";
 import { createServerSupabaseClient } from "./server";
 
-/**
- * Perfis administrativos aceitos em `public.admin_users.role`.
- */
-export const ADMIN_ROLES = [
-  "admin",
-  "catalog",
-  "expedition",
-  "finance_fiscal",
-  "support",
-] as const;
-
-export type AdminRole = (typeof ADMIN_ROLES)[number];
-
-/**
- * Escopos operacionais por função administrativa (princípio do menor privilégio).
- */
-export const ADMIN_ROLE_CAPABILITIES: Record<AdminRole, readonly string[]> = {
-  admin: [
-    "admin:manage_roles",
-    "catalog:read",
-    "catalog:write",
-    "inventory:adjust",
-    "expedition:fulfill",
-    "finance:read",
-    "support:read",
-  ],
-  catalog: ["catalog:read", "catalog:write"],
-  expedition: ["inventory:read", "inventory:entry", "expedition:fulfill"],
-  finance_fiscal: ["finance:read", "fiscal:read"],
-  support: ["support:read", "orders:read"],
+export {
+  ADMIN_ROLES,
+  ADMIN_ROLE_CAPABILITIES,
+  type AdminRole,
+  type AdminIdentity,
 };
-
-export interface AdminIdentity {
-  userId: string;
-  email: string | null;
-  role: AdminRole;
-  isActive: true;
-}
 
 export type AdminAuthFailureReason =
   | "unconfigured"

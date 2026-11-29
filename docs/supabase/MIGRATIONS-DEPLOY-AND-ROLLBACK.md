@@ -2,7 +2,7 @@
 
 **Status:**
 - **Migrations `0001` a `0005`:** **APLICADAS com sucesso** na HospedeAqui em `2026-11-28T22:15:37Z`–`2026-11-28T22:15:40Z` (`exit code 0`, commit base `6b43c87`). **NÃO reaplicar.**
-- **Migration `0006` (`20261128000600_harden_storefront_variants_view_grants.sql`):** homologada em PostgreSQL descartável `supabase/postgres:15.8.1.085` (SHA-256 `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3`), **AINDA NÃO APLICADA** na HospedeAqui (aguardando autorização explícita).
+- **Migration `0006` (`20261128000600_harden_storefront_variants_view_grants.sql`):** **APLICADA com sucesso** na HospedeAqui em `2026-11-28T22:55:20Z`–`2026-11-28T22:55:21Z` (`exit code 0`, commit base `f7bb8b0`, SHA-256 `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3`). **NÃO reaplicar.**
 
 ---
 
@@ -16,18 +16,18 @@
 
 ---
 
-## 1B. Histórico Auditado de Migrations Aplicadas (`0001` a `0005`)
+## 1B. Histórico Auditado de Migrations Aplicadas (`0001` a `0006`)
 
-As cinco migrations comerciais iniciais foram aplicadas em **uma única transação PostgreSQL** (`--single-transaction -v ON_ERROR_STOP=1`) a partir do commit `6b43c87`:
+As migrations comerciais foram aplicadas em transação única PostgreSQL (`--single-transaction -v ON_ERROR_STOP=1`):
 
 | Ordem | Arquivo | SHA-256 Homologado | Estado Remoto |
 | :---: | :--- | :--- | :--- |
-| 1 | `supabase/migrations/20261128000100_init_schemas_and_rbac.sql` | `6907f32867d68dc4771921085bc526424222b18c2627f6f64b3f5c5d41ca1fad` | **Aplicada** (`2026-11-28T22:15:40Z`) |
-| 2 | `supabase/migrations/20261128000200_create_catalog_tables.sql` | `e9d4543e7a1833ee2b36c49c0e20a22edb449fd069396fa7a60ba40cfd3b1e33` | **Aplicada** (`2026-11-28T22:15:40Z`) |
-| 3 | `supabase/migrations/20261128000300_create_inventory_tables.sql` | `b512bdc18b09b681fe18dfafaf6d4828dff05c08966bbbc47e9d90852084d7bc` | **Aplicada** (`2026-11-28T22:15:40Z`) |
-| 4 | `supabase/migrations/20261128000400_rls_policies_and_views.sql` | `e1e3f575cb332fc0ecab14b508738defe8ab3d7e018ae1f9ea86a9af2d0d22b1` | **Aplicada** (`2026-11-28T22:15:40Z`) |
-| 5 | `supabase/migrations/20261128000500_transactional_inventory_functions.sql` | `879282f2ee256b46b3957c284c986254c6278ab6fc38d63df231895b2c514975` | **Aplicada** (`2026-11-28T22:15:40Z`) |
-| 6 | `supabase/migrations/20261128000600_harden_storefront_variants_view_grants.sql` | `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3` | **Pendente de autorização** |
+| 1 | `supabase/migrations/20261128000100_init_schemas_and_rbac.sql` | `6907f32867d68dc4771921085bc526424222b18c2627f6f64b3f5c5d41ca1fad` | **Aplicada** (`2026-11-28T22:15:40Z`, commit `6b43c87`) |
+| 2 | `supabase/migrations/20261128000200_create_catalog_tables.sql` | `e9d4543e7a1833ee2b36c49c0e20a22edb449fd069396fa7a60ba40cfd3b1e33` | **Aplicada** (`2026-11-28T22:15:40Z`, commit `6b43c87`) |
+| 3 | `supabase/migrations/20261128000300_create_inventory_tables.sql` | `b512bdc18b09b681fe18dfafaf6d4828dff05c08966bbbc47e9d90852084d7bc` | **Aplicada** (`2026-11-28T22:15:40Z`, commit `6b43c87`) |
+| 4 | `supabase/migrations/20261128000400_rls_policies_and_views.sql` | `e1e3f575cb332fc0ecab14b508738defe8ab3d7e018ae1f9ea86a9af2d0d22b1` | **Aplicada** (`2026-11-28T22:15:40Z`, commit `6b43c87`) |
+| 5 | `supabase/migrations/20261128000500_transactional_inventory_functions.sql` | `879282f2ee256b46b3957c284c986254c6278ab6fc38d63df231895b2c514975` | **Aplicada** (`2026-11-28T22:15:40Z`, commit `6b43c87`) |
+| 6 | `supabase/migrations/20261128000600_harden_storefront_variants_view_grants.sql` | `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3` | **Aplicada** (`2026-11-28T22:55:21Z`, commit `f7bb8b0`) |
 
 ### Controle de Histórico no Banco (`supabase_migrations` vs `private.schema_migrations`)
 - **Verificação real no contêiner remoto:** a tabela `supabase_migrations.schema_migrations` **não existe** (`EXISTS = false`), pois `0001` a `0005` foram executadas manualmente via `psql --single-transaction` e não pelo Supabase CLI.
@@ -124,23 +124,15 @@ E na borda HTTP externa (PostgREST):
 - Confirmar `GET https://varejomix.ecee0f1d.vps.hospedeaqui.cloud/rest/v1/` com header `Accept-Profile: private` continua retornando `HTTP 406 (PGRST106)`.
 - Confirmar `GET .../rest/v1/inventory_balances` e `.../rest/v1/stock_movements` retornam bloqueio (`401`/`403`/`404`).
 
-### 5.3 Plano Exato de Implantação da Migration `0006` (Aguardando Autorização)
+### 5.3 Registro de Implantação da Migration `0006` (Concluída em `2026-11-28T22:55:21Z`)
 
-1. **Pré-checagem (somente leitura):**
-   - Confirmar branch `main`, working tree limpo e SHA-256 de [20261128000600_harden_storefront_variants_view_grants.sql](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/supabase/migrations/20261128000600_harden_storefront_variants_view_grants.sql) igual a `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3`.
-   - Confirmar contêiner `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db` `running/healthy`, `10` tabelas em `public` e ACL atual de `public.storefront_variants_v`.
-   - Confirmar saúde do segundo stack (`hospedeaqui-7e5dd90e-2562-4859-861f-45cb56bee95b-db`).
-2. **Comando único atômico (sem credenciais, somente após autorização explícita):**
-   ```bash
-   cat supabase/migrations/20261128000600_harden_storefront_variants_view_grants.sql \
-   | ssh -o BatchMode=yes -T thinkpadstore-vps \
-     "tr -d '\r' | docker exec -i hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db psql -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1"
-   ```
-3. **Pós-checagem obrigatória:**
-   - Confirmar `relacl` de `public.storefront_variants_v` com apenas `anon=r/postgres` e `authenticated=r/postgres` (mantendo `service_role` e `postgres`), preservando `reloptions = {security_invoker=true}`.
-   - Confirmar `has_table_privilege` = `false` para `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES` e `TRIGGER` para `public`, `anon`, `authenticated` e `authenticator`.
-   - Confirmar `GET /rest/v1/storefront_variants_v?select=id&limit=1` retornando `HTTP 200` (`[]`), e bloqueio de `cost_cents` (`HTTP 401`) e `Accept-Profile: private` (`HTTP 406`).
-   - Confirmar que nenhum outro objeto ou o segundo stack Supabase sofreu alteração.
+- **Contêiner:** `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db` (`postgres`, `exit code 0`).
+- **Pós-checagens confirmadas em produção:**
+  - `relacl` atualizado para `postgres=arwdDxt/postgres, service_role=arwdDxt/postgres, anon=r/postgres, authenticated=r/postgres`, preservando `reloptions={security_invoker=true}`.
+  - `has_table_privilege` = `false` para `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES` e `TRIGGER` para `public`, `anon`, `authenticated` e `authenticator`.
+  - Teste transacional `BEGIN; ... ROLLBACK;` confirmou `SELECT` (`0`) e `insufficient_privilege` em `INSERT`/`UPDATE`/`DELETE` para `anon` e `authenticated`.
+  - Borda PostgREST confirmou `GET /rest/v1/storefront_variants_v?select=id&limit=1` → `HTTP 200` (`[]`), `POST /rest/v1/storefront_variants_v` → `HTTP 401 (42501)`, `cost_cents` → `HTTP 401 (42501)` e `Accept-Profile: private` → `HTTP 406 (PGRST106)`.
+  - Segundo stack (`hospedeaqui-7e5dd90e-2562-4859-861f-45cb56bee95b-*`) permaneceu intacto (`running/healthy`).
 
 ---
 

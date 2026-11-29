@@ -65,19 +65,49 @@ A tabela `public.admin_users` restringe `role` aos cinco papéis abaixo (`CHECK`
 > [!IMPORTANT]
 > **Regra de Fase Atual:** Nenhum usuário administrativo foi criado ou promovido nesta etapa.
 
-Quando a criação do primeiro administrador for explicitamente autorizada:
+Quando a criação do primeiro administrador for explicitamente autorizada, seguir rigorosamente as etapas **A–F** abaixo (nunca usar `INSERT` direto em `auth.users`, nunca gravar senhas padrão ou e-mails fictícios no Git):
 
-1. Criar o usuário real no Supabase Auth (via Supabase Studio da instância VarejoMix ou Admin API server-side) utilizando e-mail corporativo dedicado, senha forte única e **autenticação em dois fatores (MFA/TOTP) obrigatória**. Nunca criar usuário com senha padrão ou e-mail genérico em migration versionada.
-2. Capturar o `id` (UUID) real gerado em `auth.users`.
-3. Executar em transação controlada no contêiner `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db` (registrando `granted_by` igual ao próprio `user_id` apenas para o bootstrap do primeiro `admin`):
+1. **A) Criar ou identificar usuário real no Supabase Auth:**
+   - Criar o operador exclusivamente via **Supabase Studio** da instância VarejoMix (`Authentication -> Users -> Add user`) ou via **Auth Admin API** server-side autenticada (com e-mail corporativo real e senha forte exclusiva, sem auto-cadastro público).
+2. **B) Verificar o UUID gerado em `auth.users`:**
+   - Confirmar o `id` (UUID) real emitido pelo GoTrue na tela do Studio ou via consulta somente leitura no contêiner `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db`:
+     ```sql
+     SELECT id, email, email_confirmed_at, created_at
+     FROM auth.users
+     WHERE email = '<EMAIL_REAL_DO_OPERADOR>';
+     ```
+3. **C) Registrar o UUID em `public.admin_users` mediante aprovação explícita:**
    ```sql
    BEGIN;
    INSERT INTO public.admin_users (user_id, role, is_active, granted_by)
    VALUES ('<UUID_REAL_AUTH_USERS>', 'admin', true, '<UUID_REAL_AUTH_USERS>');
    COMMIT;
    ```
-4. Validar login no servidor via `requireAdmin(["admin"])` confirmando retorno `ok: true` e bloqueio de contas não vinculadas (`403 not_admin`).
-5. Demais operadores (`catalog`, `expedition`, `finance_fiscal`, `support`) só podem ser provisionados posteriormente por um `admin` já autenticado, preenchendo `granted_by` com o UUID do operador `admin` concedente.
+4. **D) Testar login e logout reais no painel (`/admin/login` -> `/admin`):**
+   - Validar entrada com e-mail e senha reais, carregamento do dashboard real e encerramento completo de sessão (`POST /api/admin/auth/logout`).
+5. **E) Confirmar bloqueio de conta comum sem papel administrativo:**
+   - Autenticar um usuário comum presente apenas em `auth.users` (ausente em `public.admin_users`) e confirmar bloqueio com HTTP `403` e tela `Conta sem vínculo administrativo`.
+6. **F) Confirmar bloqueio de conta administrativa inativa (`is_active = false`):**
+   - Confirmar que a política `admin_users_read_self` e `getVerifiedAdmin()` retornam `403 not_admin` quando `is_active = false`.
+
+---
+
+## 5B. Auditoria Real de MFA e SMTP no GoTrue Self-Hosted
+
+Inspeção realizada em `2026-11-29` no endpoint `/auth/v1/settings` (`HTTP 200`) e no contêiner `hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-auth`:
+
+| Parâmetro Observado | Valor / Estado Atual | Impacto e Ação Recomendada |
+| :--- | :--- | :--- |
+| `GOTRUE_JWT_EXP` | `3600` (1 hora) | Renovação via cookies `@supabase/ssr` no middleware e revalidação `getUser()` no servidor. |
+| `GOTRUE_DISABLE_SIGNUP` | `false` (`mailer_autoconfirm = false`) | Cadastro público permanece ativo para clientes futuros da loja; admin é bloqueado pelo vínculo obrigatório em `public.admin_users`. |
+| `GOTRUE_SMTP_HOST` / `USER` | `supabase-mail` / `fake_mail_user` | SMTP da instância ainda usa container placeholder de teste. Configurar SMTP transacional real antes de habilitar recuperação de senha por e-mail em produção. |
+| **MFA TOTP (Autenticador)** | Suportado nativamente no GoTrue v2.186.0 (não há bloqueio via API para `totp`; `external_phone = false`) | **Pendente de ativação no painel:** adicionar fluxo `/admin/configuracoes` de enrollment/verificação TOTP e exigir nível `aal2` no servidor para administradores em produção. |
+
+---
+
+## 5C. Trilha de Auditoria Administrativa Planejada
+
+O contrato tipado `AdminAuditEventContract` em [security.ts](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/src/lib/admin/security.ts) define os campos mínimos (`actorUserId`, `actorRole`, `action`, `entityType`, `entityId`, `ipHash`, `userAgent`, `metadata`, `occurredAt`) para criação futura de tabela append-only `public.admin_audit_logs` em migration dedicada antes das operações de escrita no catálogo e configurações.
 
 ---
 

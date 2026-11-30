@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { AdminPlannedModulePage } from "@/components/admin/AdminPlannedModulePage";
+import { AdminCategoriesManager } from "@/components/admin/AdminCategoriesManager";
+import { requireAdmin } from "@/lib/supabase/admin-auth";
+import { listAdminCategories } from "@/services/admin-categories.service";
 
 export const dynamic = "force-dynamic";
 
@@ -8,13 +10,14 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminCategoriasPage() {
+  await requireAdmin(["admin", "catalog"]);
+  const result = await listAdminCategories();
+
   return (
-    <AdminPlannedModulePage
-      title="Categorias"
-      description="Organização de departamentos, slugs únicos, ordem de exibição e ativação."
-      allowedRoles={["admin", "catalog"]}
-      databaseReadiness="Tabela public.categories criada com RLS ativa e 0 registros atuais."
-      nextPhaseSummary="A gestão de categorias (criação, edição e arquivamento lógico) será habilitada na próxima etapa após o bootstrap do operador inicial."
+    <AdminCategoriesManager
+      initialCategories={result.ok ? result.categories : []}
+      migration0008Pending={result.ok ? result.migration0008Pending : false}
+      loadError={result.ok ? null : result.message}
     />
   );
 }

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { AdminPlannedModulePage } from "@/components/admin/AdminPlannedModulePage";
+import { AdminBrandsManager } from "@/components/admin/AdminBrandsManager";
+import { requireAdmin } from "@/lib/supabase/admin-auth";
+import { listAdminBrands } from "@/services/admin-brands.service";
 
 export const dynamic = "force-dynamic";
 
@@ -8,13 +10,14 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminMarcasPage() {
+  await requireAdmin(["admin", "catalog"]);
+  const result = await listAdminBrands();
+
   return (
-    <AdminPlannedModulePage
-      title="Marcas"
-      description="Cadastro de marcas associadas ao catálogo e controle de exibição pública."
-      allowedRoles={["admin", "catalog"]}
-      databaseReadiness="Tabela public.brands criada com RLS ativa e 0 registros atuais."
-      nextPhaseSummary="As operações de criação, edição e desativação de marcas serão conectadas na etapa seguinte do painel."
+    <AdminBrandsManager
+      initialBrands={result.ok ? result.brands : []}
+      migration0008Pending={result.ok ? result.migration0008Pending : false}
+      loadError={result.ok ? null : result.message}
     />
   );
 }

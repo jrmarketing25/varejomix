@@ -347,6 +347,12 @@ export const inventoryLocationCreateSchema = z.object({
     .trim()
     .min(2, "Informe o nome do depósito.")
     .max(120, "Nome do depósito muito longo."),
+  postalCode: z
+    .string()
+    .transform((value) => value.replace(/\D/g, ""))
+    .refine((value) => /^[0-9]{8}$/.test(value), {
+      message: "Informe um CEP válido com 8 dígitos.",
+    }),
   isDefault: z.boolean().default(false),
   isActive: z.boolean().default(true),
 });

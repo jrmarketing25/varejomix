@@ -31,7 +31,7 @@ As migrations comerciais foram projetadas para execução em transação única 
 | 5 | `supabase/migrations/20261128000500_transactional_inventory_functions.sql` | `879282f2ee256b46b3957c284c986254c6278ab6fc38d63df231895b2c514975` | **Aplicada** (`2026-11-28T22:15:40Z`, commit `6b43c87`) |
 | 6 | `supabase/migrations/20261128000600_harden_storefront_variants_view_grants.sql` | `288e1340cd2af7fbe4b4b66468121d1044c9cb29076cd82970ac762727c95ca3` | **Aplicada** (`2026-11-28T22:55:21Z`, commit `f7bb8b0`) |
 | 7 | `supabase/migrations/20261129000100_admin_bootstrap_rate_limit_and_audit.sql` | `0df60846d8b6ff8bb1860e72d3ac03f08fa6c5dfd43c4667e3513e83706daf41` | **Aplicada** (`2026-11-29T03:54:43Z`, exit code `0`) |
-| 8 | `supabase/migrations/20261130000100_commercial_catalog_storage_and_inventory_rpcs.sql` | `b48df0f210ec443613f187e1ba3f98ad38f89152f321f9124e4b0e9d071f1e40` | **Homologada localmente (pendente de autorização na VPS)** |
+| 8 | `supabase/migrations/20261130000100_commercial_catalog_storage_and_inventory_rpcs.sql` | `c80abd4dedcf640f4ca7a389f14ca54daffa441a7adbd03d9efb7ec2bf9e8ad2` | **Homologada localmente (pendente de autorização na VPS)** |
 
 ### Controle de Histórico no Banco (`supabase_migrations` vs `private.schema_migrations`)
 - **Verificação real no contêiner remoto:** a tabela `supabase_migrations.schema_migrations` **não existe** (`EXISTS = false`), pois `0001` a `0005` foram executadas manualmente via `psql --single-transaction` e não pelo Supabase CLI.
@@ -147,7 +147,7 @@ E na borda HTTP externa (PostgREST):
 ### 5.5 Plano de Implantação e Rollback da Migration `0008` (Aguardando Autorização)
 
 - **Arquivo:** [20261130000100_commercial_catalog_storage_and_inventory_rpcs.sql](file:///d:/Projetos%20de%20IA/VarejoMix%20V2/supabase/migrations/20261130000100_commercial_catalog_storage_and_inventory_rpcs.sql)
-- **SHA-256:** `b48df0f210ec443613f187e1ba3f98ad38f89152f321f9124e4b0e9d071f1e40`
+- **SHA-256:** `c80abd4dedcf640f4ca7a389f14ca54daffa441a7adbd03d9efb7ec2bf9e8ad2`
 1. **Backup obrigatório pré-0008 (somente após autorização):** gerar dump `pg_dump -Fc` em `/opt/varejomix-v2/backups/varejomix_pre_m08_<UTC>.dump` (`chmod 600`) com checksum `.sha256` e validação `pg_restore --list`.
 2. **Comando de aplicação atômica (somente após aprovação explícita):**
    ```bash
@@ -155,8 +155,8 @@ E na borda HTTP externa (PostgREST):
    | ssh -o BatchMode=yes -T thinkpadstore-vps \
      "tr -d '\r' | docker exec -i hospedeaqui-0088dcc3-4d8d-40e3-a1a0-8eb6fe62af14-db psql -U postgres -d postgres --single-transaction -v ON_ERROR_STOP=1"
    ```
-3. **Pós-checagem:** confirmar colunas extras (`categories.icon_name/seo_*`, `brands.description/website_url/seo_*`, `products.tags/canonical_url/version`), triggers `trg_categories_prevent_cycle` e `trg_products_bump_version`, índice `uq_product_variants_product_attributes`, bucket `storage.buckets` (`id = 'catalog-media'`, público com limite 5 MB) + policy `catalog_media_public_read`, e as 3 RPCs `public.admin_create_inventory_location`, `public.admin_stock_entry`, `public.admin_stock_adjustment` com `EXECUTE` exclusivo de `service_role`.
-4. **Contingência / Rollback pós-commit:** antes de dados dependentes em produção, reversível via `DROP FUNCTION` nas 3 RPCs `admin_*`, `DROP INDEX IF EXISTS uq_product_variants_product_attributes`, `DROP TRIGGER` / `DROP FUNCTION` em `private.prevent_category_cycle()` e `private.bump_product_version()`, `DROP POLICY IF EXISTS "catalog_media_public_read" ON storage.objects` e remoção das colunas adicionadas.
+3. **Pós-checagem:** confirmar colunas extras (`categories.icon_name/seo_*`, `brands.description/website_url/seo_*`, `products.tags/canonical_url/version`), triggers `trg_categories_prevent_cycle` e `trg_products_bump_version`, índice `uq_product_variants_product_attributes`, bucket `storage.buckets` (`id = 'catalog-media'`, `public = true`, limite 5 MB; `storage.objects` permanece intacto sob ownership `supabase_storage_admin` com RLS ativa e zero policies de escrita), e as 3 RPCs `public.admin_create_inventory_location(text, text, text, boolean, boolean, uuid)`, `public.admin_stock_entry`, `public.admin_stock_adjustment` com `EXECUTE` exclusivo de `service_role`.
+4. **Contingência / Rollback pós-commit:** antes de dados dependentes em produção, reversível via `DROP FUNCTION` nas 3 RPCs `admin_*`, `DROP INDEX IF EXISTS uq_product_variants_product_attributes`, `DROP TRIGGER` / `DROP FUNCTION` em `private.prevent_category_cycle()` e `private.bump_product_version()`, e remoção das colunas adicionadas.
 
 ---
 

@@ -106,7 +106,7 @@ BEGIN
   -- 4. RBAC em RPCs server-only (catalog rejeitado em local e entrada; expedition rejeitado em ajuste)
   v_blocked := false;
   BEGIN
-    PERFORM * FROM public.admin_create_inventory_location('CD-ERR', 'Bloqueado', false, true, v_cat_user_id);
+    PERFORM * FROM public.admin_create_inventory_location('CD-ERR', 'Bloqueado', '01001000', false, true, v_cat_user_id);
   EXCEPTION WHEN insufficient_privilege THEN
     v_blocked := true;
   END;
@@ -115,7 +115,7 @@ BEGIN
   END IF;
 
   SELECT id INTO v_loc_id
-  FROM public.admin_create_inventory_location('CD-SP-08', 'CD São Paulo Teste', true, true, v_admin_id);
+  FROM public.admin_create_inventory_location('CD-SP-08', 'CD São Paulo Teste', '01001000', true, true, v_admin_id);
 
   -- Expedition pode fazer entrada
   SELECT applied, physical_qty, available_qty
@@ -161,7 +161,7 @@ BEGIN
   END IF;
 
   -- 5. Segurança: anon e authenticated não podem executar RPCs admin_*
-  IF has_function_privilege('anon', 'public.admin_create_inventory_location(text, text, boolean, boolean, uuid)', 'EXECUTE') THEN
+  IF has_function_privilege('anon', 'public.admin_create_inventory_location(text, text, text, boolean, boolean, uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'FALHA: anon possui EXECUTE em admin_create_inventory_location.';
   END IF;
   IF has_function_privilege('authenticated', 'public.admin_stock_entry(uuid, uuid, integer, text, text, text, text, uuid)', 'EXECUTE') THEN

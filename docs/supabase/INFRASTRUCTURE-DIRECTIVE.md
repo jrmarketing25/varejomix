@@ -21,4 +21,4 @@
 - Comando seguro de diagnóstico remoto: `npm run verify:remote` (`scripts/verify-remote-hospedeaqui.mjs`).
 - Estado atual confirmado na HospedeAqui:
   - Migrations `0001`–`0007` aplicadas (`14` tabelas em `public`, `1` administrador ativo em `public.admin_users`, bootstrap concluído).
-  - Migration `0008` (`supabase/migrations/20261130000100_commercial_catalog_storage_and_inventory_rpcs.sql`, SHA-256 `b48df0f210ec443613f187e1ba3f98ad38f89152f321f9124e4b0e9d071f1e40`) homologada estaticamente e pronta para aplicação controlada mediante autorização, habilitando o bucket `catalog-media`, campos extras/triggers de versão e ciclos e as RPCs server-only de depósitos e movimentações de estoque.
+  - Migration `0008` (`supabase/migrations/20261130000100_commercial_catalog_storage_and_inventory_rpcs.sql`, SHA-256 `c80abd4dedcf640f4ca7a389f14ca54daffa441a7adbd03d9efb7ec2bf9e8ad2`) ajustada para compatibilidade real com a HospedeAqui (`storage.buckets` sem DDL em `storage.objects` e parâmetro obrigatório `p_postal_code` em `admin_create_inventory_location`), pronta para aprovação e aplicação controlada mediante backup prévio.

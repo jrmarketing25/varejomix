@@ -96,7 +96,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_product_variants_product_attributes
   ON public.product_variants (product_id, attributes)
   WHERE archived_at IS NULL;
 
--- 5. Bucket público catalog-media (leitura pública restrita ao bucket; uploads apenas via service_role no servidor)
+-- 5. Bucket público catalog-media (leitura pública via Storage API; storage.objects permanece sob RLS sem políticas de escrita para anon/authenticated)
 DO $$
 BEGIN
   IF EXISTS (
@@ -118,16 +118,6 @@ BEGIN
           file_size_limit = EXCLUDED.file_size_limit,
           allowed_mime_types = EXCLUDED.allowed_mime_types;
   END IF;
-
-  IF EXISTS (
-    SELECT 1
-    FROM information_schema.tables
-    WHERE table_schema = 'storage'
-      AND table_name = 'objects'
-  ) THEN
-    EXECUTE 'DROP POLICY IF EXISTS "catalog_media_public_read" ON storage.objects';
-    EXECUTE 'CREATE POLICY "catalog_media_public_read" ON storage.objects FOR SELECT TO public USING (bucket_id = ''catalog-media'')';
-  END IF;
 END
 $$;
 
@@ -135,6 +125,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.admin_create_inventory_location(
   p_code text,
   p_name text,
+  p_postal_code text,
   p_is_default boolean DEFAULT false,
   p_is_active boolean DEFAULT true,
   p_actor_user_id uuid DEFAULT NULL
@@ -143,6 +134,7 @@ RETURNS TABLE (
   id uuid,
   code text,
   name text,
+  postal_code text,
   is_default boolean,
   is_active boolean,
   created_at timestamptz,
@@ -155,6 +147,7 @@ AS $$
 DECLARE
   v_code text;
   v_name text;
+  v_postal_code text;
   v_created public.inventory_locations%ROWTYPE;
 BEGIN
   IF p_actor_user_id IS NULL OR NOT private.has_admin_role(p_actor_user_id, ARRAY['admin']) THEN
@@ -164,6 +157,7 @@ BEGIN
 
   v_code := pg_catalog.upper(pg_catalog.btrim(COALESCE(p_code, '')));
   v_name := pg_catalog.btrim(COALESCE(p_name, ''));
+  v_postal_code := pg_catalog.regexp_replace(COALESCE(p_postal_code, ''), '[^0-9]', '', 'g');
 
   IF pg_catalog.length(v_code) < 2 OR v_code !~ '^[A-Z0-9_-]{2,32}$' THEN
     RAISE EXCEPTION 'Código de depósito inválido (use 2-32 caracteres A-Z, 0-9, _ ou -).';
@@ -173,20 +167,25 @@ BEGIN
     RAISE EXCEPTION 'Nome do depósito deve ter pelo menos 2 caracteres.';
   END IF;
 
+  IF v_postal_code !~ '^[0-9]{8}$' THEN
+    RAISE EXCEPTION 'CEP do depósito inválido (informe exatamente 8 dígitos numéricos).';
+  END IF;
+
   IF COALESCE(p_is_default, false) THEN
     UPDATE public.inventory_locations AS il
     SET is_default = false
     WHERE il.is_default = true;
   END IF;
 
-  INSERT INTO public.inventory_locations (code, name, is_default, is_active)
-  VALUES (v_code, v_name, COALESCE(p_is_default, false), COALESCE(p_is_active, true))
+  INSERT INTO public.inventory_locations (code, name, postal_code, is_default, is_active)
+  VALUES (v_code, v_name, v_postal_code, COALESCE(p_is_default, false), COALESCE(p_is_active, true))
   RETURNING * INTO v_created;
 
   RETURN QUERY SELECT
     v_created.id,
     v_created.code,
     v_created.name,
+    v_created.postal_code::text,
     v_created.is_default,
     v_created.is_active,
     v_created.created_at,
@@ -194,8 +193,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.admin_create_inventory_location(text, text, boolean, boolean, uuid) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.admin_create_inventory_location(text, text, boolean, boolean, uuid) TO service_role;
+REVOKE ALL ON FUNCTION public.admin_create_inventory_location(text, text, text, boolean, boolean, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_create_inventory_location(text, text, text, boolean, boolean, uuid) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.admin_stock_entry(
   p_variant_id uuid,

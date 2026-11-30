@@ -63,6 +63,7 @@ export function AdminInventoryManager({
   const [showLocationForm, setShowLocationForm] = useState(false);
   const [locCode, setLocCode] = useState("");
   const [locName, setLocName] = useState("");
+  const [locPostalCode, setLocPostalCode] = useState("");
   const [locDefault, setLocDefault] = useState(locations.length === 0);
   const [isCreatingLoc, setIsCreatingLoc] = useState(false);
 
@@ -145,6 +146,7 @@ export function AdminInventoryManager({
         body: JSON.stringify({
           code: locCode.trim().toUpperCase(),
           name: locName.trim(),
+          postalCode: locPostalCode.trim(),
           isDefault: locDefault,
           isActive: true,
         }),
@@ -169,6 +171,7 @@ export function AdminInventoryManager({
       }
       setLocCode("");
       setLocName("");
+      setLocPostalCode("");
       setShowLocationForm(false);
       setFeedback({
         type: "success",
@@ -383,7 +386,7 @@ export function AdminInventoryManager({
         {showLocationForm && isAdmin && (
           <form
             onSubmit={handleCreateLocation}
-            className="mt-4 grid gap-3 rounded-xl border border-[#6A00FF]/25 bg-slate-50 p-4 md:grid-cols-4"
+            className="mt-4 grid gap-3 rounded-xl border border-[#6A00FF]/25 bg-slate-50 p-4 md:grid-cols-5"
           >
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -414,6 +417,22 @@ export function AdminInventoryManager({
                 onChange={(e) => setLocName(e.target.value)}
                 placeholder="Centro de Distribuição Principal"
                 className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                CEP de origem *
+              </label>
+              <input
+                type="text"
+                required
+                minLength={8}
+                maxLength={9}
+                value={locPostalCode}
+                onChange={(e) => setLocPostalCode(e.target.value)}
+                placeholder="01001-000"
+                className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs text-slate-900"
               />
             </div>
 
@@ -455,6 +474,11 @@ export function AdminInventoryManager({
                 <MapPin className="h-3.5 w-3.5 text-[#6A00FF]" aria-hidden="true" />
                 <span className="font-mono font-bold text-slate-800">{loc.code}</span>
                 <span className="text-slate-600">{loc.name}</span>
+                {loc.postalCode && (
+                  <span className="font-mono text-[11px] text-slate-500">
+                    CEP {loc.postalCode.replace(/^(\d{5})(\d{3})$/, "$1-$2")}
+                  </span>
+                )}
                 {loc.isDefault && (
                   <span className="rounded bg-[#6A00FF]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[#6A00FF]">
                     Padrão

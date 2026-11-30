@@ -121,7 +121,7 @@ async function runConcurrencyTests() {
     ),
     loc AS (
       SELECT id FROM public.admin_create_inventory_location(
-        'CD-CONC', 'CD Concorrencia', true, true, '99999999-9999-4999-8999-999999999901'
+        'CD-CONC', 'CD Concorrencia', '01001000', true, true, '99999999-9999-4999-8999-999999999901'
       )
     )
     SELECT adm_role.user_id || '|' || prod.id || '|' || var.id || '|' || loc.id

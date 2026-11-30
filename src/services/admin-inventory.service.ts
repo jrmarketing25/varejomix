@@ -16,6 +16,7 @@ export interface AdminInventoryLocationRecord {
   id: string;
   code: string;
   name: string;
+  postalCode: string;
   isDefault: boolean;
   isActive: boolean;
   createdAt: string;
@@ -107,7 +108,7 @@ export async function getAdminInventoryOverview(
   const [locationsRes, variantsRes, balancesRes, movementsRes] = await Promise.all([
     adminClient
       .from("inventory_locations")
-      .select("id, code, name, is_default, is_active, created_at, updated_at")
+      .select("id, code, name, postal_code, is_default, is_active, created_at, updated_at")
       .order("is_default", { ascending: false })
       .order("name", { ascending: true }),
     adminClient
@@ -141,6 +142,7 @@ export async function getAdminInventoryOverview(
     id: String(loc.id),
     code: String(loc.code),
     name: String(loc.name),
+    postalCode: String(loc.postal_code ?? "").trim(),
     isDefault: Boolean(loc.is_default),
     isActive: Boolean(loc.is_active),
     createdAt: String(loc.created_at),
@@ -333,6 +335,7 @@ export async function createAdminInventoryLocation(input: {
   const { data, error } = await adminClient.rpc("admin_create_inventory_location", {
     p_code: input.data.code,
     p_name: input.data.name,
+    p_postal_code: input.data.postalCode,
     p_is_default: input.data.isDefault,
     p_is_active: input.data.isActive,
     p_actor_user_id: input.actor.userId,
@@ -355,6 +358,7 @@ export async function createAdminInventoryLocation(input: {
     id: String(raw.id),
     code: String(raw.code),
     name: String(raw.name),
+    postalCode: String(raw.postal_code ?? "").trim(),
     isDefault: Boolean(raw.is_default),
     isActive: Boolean(raw.is_active),
     createdAt: String(raw.created_at),

@@ -360,7 +360,33 @@ export async function listAdminProducts(filters: AdminProductListFilters = {}): 
       }
       return true;
     })
-    .map(({ _skuSearchText: _unused, ...cleanItem }) => cleanItem);
+    .map((item) => {
+      const cleanItem: AdminProductListItem = {
+        id: item.id,
+        name: item.name,
+        slug: item.slug,
+        status: item.status,
+        categoryId: item.categoryId,
+        categoryName: item.categoryName,
+        brandId: item.brandId,
+        brandName: item.brandName,
+        isBestSeller: item.isBestSeller,
+        isDailyDeal: item.isDailyDeal,
+        dailyDealEndsAt: item.dailyDealEndsAt,
+        primaryImageUrl: item.primaryImageUrl,
+        variantCount: item.variantCount,
+        activeVariantCount: item.activeVariantCount,
+        minPriceCents: item.minPriceCents,
+        maxPriceCents: item.maxPriceCents,
+        availableStockTotal: item.availableStockTotal,
+        physicalStockTotal: item.physicalStockTotal,
+        reservedStockTotal: item.reservedStockTotal,
+        version: item.version,
+        updatedAt: item.updatedAt,
+        archivedAt: item.archivedAt,
+      };
+      return cleanItem;
+    });
 
   const pageSize = Math.min(Math.max(filters.pageSize ?? 20, 1), 50);
   const total = enriched.length;

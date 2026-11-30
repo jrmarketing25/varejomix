@@ -41,10 +41,10 @@ export function AdminInventoryManager({
   const router = useRouter();
   const isAdmin = actorRole === "admin";
 
-  const locations = overview?.locations ?? [];
+  const locations = useMemo(() => overview?.locations ?? [], [overview?.locations]);
   const skuOptions = overview?.skuOptions ?? [];
-  const balances = overview?.balances ?? [];
-  const movements = overview?.movements ?? [];
+  const balances = useMemo(() => overview?.balances ?? [], [overview?.balances]);
+  const movements = useMemo(() => overview?.movements ?? [], [overview?.movements]);
   const alerts = overview?.alerts ?? {
     outOfStockCount: 0,
     lowStockCount: 0,

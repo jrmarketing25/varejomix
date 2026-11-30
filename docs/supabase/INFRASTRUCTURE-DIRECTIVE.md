@@ -20,5 +20,5 @@
 ## Verificação Somente Leitura e Status Remoto Atual
 - Comando seguro de diagnóstico remoto: `npm run verify:remote` (`scripts/verify-remote-hospedeaqui.mjs`).
 - Estado atual confirmado na HospedeAqui:
-  - Migrations `0001`–`0007` aplicadas (`14` tabelas em `public`, `1` administrador ativo em `public.admin_users`, bootstrap concluído).
-  - Migration `0008` (`supabase/migrations/20261130000100_commercial_catalog_storage_and_inventory_rpcs.sql`, SHA-256 `c80abd4dedcf640f4ca7a389f14ca54daffa441a7adbd03d9efb7ec2bf9e8ad2`) ajustada para compatibilidade real com a HospedeAqui (`storage.buckets` sem DDL em `storage.objects` e parâmetro obrigatório `p_postal_code` em `admin_create_inventory_location`), pronta para aprovação e aplicação controlada mediante backup prévio.
+  - Migrations `0001`–`0008` aplicadas (`14` tabelas em `public`, `1` administrador ativo em `public.admin_users`, bootstrap concluído, bucket `catalog-media` ativo com limite 5 MB, triggers de integridade e 3 RPCs server-only de estoque operacionais).
+  - Migration `0008` (`supabase/migrations/20261130000100_commercial_catalog_storage_and_inventory_rpcs.sql`, SHA-256 `c80abd4dedcf640f4ca7a389f14ca54daffa441a7adbd03d9efb7ec2bf9e8ad2`) aplicada em `2026-11-30T20:01:25Z` (`exit code 0`), após backup `varejomix_pre_m08_20261130_200037Z.dump`.

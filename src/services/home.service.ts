@@ -1,13 +1,18 @@
+import { getPublicHomeCatalogData } from "@/services/catalog-public.service";
 import type { HomePageData } from "@/types/home";
 
 /**
- * Fonte inicial da homepage sem conexão remota ativa.
- * Os arrays permanecem vazios até a integração real com o catálogo no Supabase.
+ * Consulta os destaques publicados na vitrine diretamente do Supabase público (storefront_variants_v).
+ * Retorna listas vazias de forma honesta quando não houver produtos publicados no banco.
  */
 export async function getHomePageData(): Promise<HomePageData> {
-  return {
-    bestSellers: [],
-    dailyDeals: [],
-    dailyDealsEndsAt: null,
-  };
+  try {
+    return await getPublicHomeCatalogData();
+  } catch {
+    return {
+      bestSellers: [],
+      dailyDeals: [],
+      dailyDealsEndsAt: null,
+    };
+  }
 }

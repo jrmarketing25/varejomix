@@ -13,6 +13,8 @@ import { SpecialCollectionsSection } from "@/components/home/SpecialCollectionsS
 import { TopBar } from "@/components/home/TopBar";
 import { getHomePageData } from "@/services/home.service";
 
+export const dynamic = "force-dynamic";
+
 export default async function HomePage() {
   const { bestSellers, dailyDeals, dailyDealsEndsAt } = await getHomePageData();
 

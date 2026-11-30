@@ -1,5 +1,6 @@
 import Image from "next/image";
-import { Heart, ShoppingCart, Star } from "lucide-react";
+import Link from "next/link";
+import { Heart, Package, ShoppingCart, Star } from "lucide-react";
 import { formatBrlFromCents } from "@/lib/format";
 import type { HomeProductCard } from "@/types/catalog";
 
@@ -27,19 +28,30 @@ export function ProductCard({
   if (layout === "horizontal") {
     return (
       <article className="flex items-center gap-3.5 rounded-[14px] border border-[#ECEDF4] bg-white p-3.5 shadow-[0_2px_10px_rgba(11,15,45,0.03)] hover:border-[#6A00FF]/35 transition-colors">
-        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[10px] bg-[#F5F6FA]">
-          <Image
-            src={product.imageUrl}
-            alt={product.name}
-            fill
-            sizes="96px"
-            loading="lazy"
-            className="object-contain p-1.5"
-          />
-        </div>
+        <Link
+          href={`/produto/${product.slug}`}
+          className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[10px] bg-[#F5F6FA]"
+        >
+          {product.imageUrl ? (
+            <Image
+              src={product.imageUrl}
+              alt={product.name}
+              fill
+              sizes="96px"
+              loading="lazy"
+              className="object-contain p-1.5"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center text-[#9AA1B9]">
+              <Package className="h-7 w-7" aria-hidden="true" />
+            </div>
+          )}
+        </Link>
         <div className="flex min-w-0 flex-1 flex-col justify-between">
           <h3 className="text-xs sm:text-sm font-semibold text-[#0B0F2D] line-clamp-2 leading-snug">
-            {product.name}
+            <Link href={`/produto/${product.slug}`} className="hover:text-[#6A00FF]">
+              {product.name}
+            </Link>
           </h3>
           {formattedCompareAt && (
             <div className="mt-1.5 flex items-center gap-1.5">
@@ -57,12 +69,13 @@ export function ProductCard({
             <span className="font-display text-base font-extrabold text-[#0B0F2D]">
               {formattedPrice}
             </span>
-            <span
+            <Link
+              href={`/produto/${product.slug}`}
               aria-label={`Ver ${product.name}`}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#6A00FF] text-white"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-[#6A00FF] text-white hover:bg-[#5800D6] transition-colors"
             >
               <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-            </span>
+            </Link>
           </div>
         </div>
       </article>
@@ -89,16 +102,25 @@ export function ProductCard({
         </span>
       </div>
 
-      <div className="relative my-3 h-40 w-full overflow-hidden rounded-[10px] bg-[#F5F6FA]">
-        <Image
-          src={product.imageUrl}
-          alt={product.name}
-          fill
-          sizes="(min-width: 1024px) 18vw, (min-width: 640px) 30vw, 85vw"
-          loading="lazy"
-          className="object-contain p-2"
-        />
-      </div>
+      <Link
+        href={`/produto/${product.slug}`}
+        className="relative my-3 block h-40 w-full overflow-hidden rounded-[10px] bg-[#F5F6FA]"
+      >
+        {product.imageUrl ? (
+          <Image
+            src={product.imageUrl}
+            alt={product.name}
+            fill
+            sizes="(min-width: 1024px) 18vw, (min-width: 640px) 30vw, 85vw"
+            loading="lazy"
+            className="object-contain p-2"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-[#9AA1B9]">
+            <Package className="h-10 w-10" aria-hidden="true" />
+          </div>
+        )}
+      </Link>
 
       <div>
         {product.ratingAverage ? (
@@ -117,7 +139,9 @@ export function ProductCard({
         ) : null}
 
         <h3 className="text-sm font-semibold text-[#0B0F2D] line-clamp-2 min-h-[2.5rem] leading-snug">
-          {product.name}
+          <Link href={`/produto/${product.slug}`} className="hover:text-[#6A00FF]">
+            {product.name}
+          </Link>
         </h3>
 
         {formattedCompareAt && (
@@ -144,12 +168,13 @@ export function ProductCard({
               </p>
             )}
           </div>
-          <span
+          <Link
+            href={`/produto/${product.slug}`}
             aria-label={`Ver ${product.name}`}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#6A00FF] text-white"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[#6A00FF] text-white hover:bg-[#5800D6] transition-colors"
           >
             <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-          </span>
+          </Link>
         </div>
       </div>
     </article>

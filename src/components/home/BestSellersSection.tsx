@@ -1,4 +1,5 @@
 import { ArrowRight, Flame, Package } from "lucide-react";
+import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { ProductCard } from "@/components/home/ProductCard";
 import type { HomeProductCard } from "@/types/catalog";
@@ -28,13 +29,13 @@ export function BestSellersSection({ products }: BestSellersSectionProps) {
             <Flame className="h-5 w-5 text-[#FF7A00]" aria-hidden="true" />
           </h2>
 
-          <a
-            href="#mais-vendidos"
+          <Link
+            href="/produtos?destaque=mais-vendidos"
             className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#6A00FF] hover:underline underline-offset-2 shrink-0"
           >
             <span>Ver todos</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </a>
+          </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">

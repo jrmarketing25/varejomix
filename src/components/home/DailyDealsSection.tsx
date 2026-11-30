@@ -1,4 +1,5 @@
 import { ArrowRight, Package, Zap } from "lucide-react";
+import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { ProductCard } from "@/components/home/ProductCard";
 import type { HomeProductCard } from "@/types/catalog";
@@ -41,13 +42,13 @@ export function DailyDealsSection({ deals, endsAt }: DailyDealsSectionProps) {
             ) : null}
           </div>
 
-          <a
-            href="#ofertas-do-dia"
+          <Link
+            href="/produtos?destaque=ofertas"
             className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-[#6A00FF] hover:underline underline-offset-2 shrink-0"
           >
             <span>Ver todas as ofertas</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </a>
+          </Link>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

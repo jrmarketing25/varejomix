@@ -877,17 +877,49 @@ export async function bulkUpdateAdminProducts(input: {
   let skippedCount = 0;
 
   if (input.data.action === "publish") {
-    const { data: variants } = await adminClient
-      .from("product_variants")
-      .select("product_id, is_active, archived_at, price_cents")
-      .in("product_id", targetIds);
+    const [{ data: variants }, { data: productsMeta }] = await Promise.all([
+      adminClient
+        .from("product_variants")
+        .select("product_id, is_active, archived_at, price_cents")
+        .in("product_id", targetIds),
+      adminClient
+        .from("products")
+        .select("id, category_id, brand_id, categories!inner(is_active, archived_at), brands(is_active, archived_at)")
+        .in("id", targetIds),
+    ]);
 
-    const publishableProducts = new Set<string>();
+    const productsWithActiveVariant = new Set<string>();
     for (const v of variants ?? []) {
       if (!v.archived_at && v.is_active && Number(v.price_cents) > 0) {
-        publishableProducts.add(v.product_id as string);
+        productsWithActiveVariant.add(v.product_id as string);
       }
     }
+
+    const publishableProducts = new Set<string>();
+    for (const prod of productsMeta ?? []) {
+      const pid = prod.id as string;
+      if (!productsWithActiveVariant.has(pid)) continue;
+      const cat = Array.isArray(prod.categories) ? prod.categories[0] : prod.categories;
+      const catOk =
+        cat &&
+        typeof cat === "object" &&
+        Boolean((cat as { is_active?: boolean }).is_active) &&
+        !(cat as { archived_at?: string | null }).archived_at;
+      if (!catOk) continue;
+
+      if (prod.brand_id) {
+        const brand = Array.isArray(prod.brands) ? prod.brands[0] : prod.brands;
+        const brandOk =
+          brand &&
+          typeof brand === "object" &&
+          Boolean((brand as { is_active?: boolean }).is_active) &&
+          !(brand as { archived_at?: string | null }).archived_at;
+        if (!brandOk) continue;
+      }
+
+      publishableProducts.add(pid);
+    }
+
     const eligible = targetIds.filter((id) => publishableProducts.has(id));
     skippedCount = targetIds.length - eligible.length;
     targetIds = eligible;
@@ -896,7 +928,8 @@ export async function bulkUpdateAdminProducts(input: {
       return {
         ok: false,
         status: 400,
-        message: "Nenhum dos produtos selecionados possui variante ativa com preço válido para publicação.",
+        message:
+          "Nenhum dos produtos selecionados atende aos critérios de publicação (variante ativa com preço válido, categoria ativa e marca ativa).",
       };
     }
   }

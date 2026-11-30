@@ -18,7 +18,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import {
   formatCentsForInput,
   parseBrlReaisToCents,
@@ -114,6 +114,7 @@ export function AdminProductEditor({
   migration0008Pending,
 }: AdminProductEditorProps) {
   const router = useRouter();
+  const [currentVersion, setCurrentVersion] = useState(product?.version ?? 1);
   const [slugLocked, setSlugLocked] = useState(mode === "edit");
   const [isSavingProduct, setIsSavingProduct] = useState(false);
   const [isSavingVariant, setIsSavingVariant] = useState(false);
@@ -147,6 +148,12 @@ export function AdminProductEditor({
   const [seoTitle, setSeoTitle] = useState(product?.seoTitle ?? "");
   const [seoDescription, setSeoDescription] = useState(product?.seoDescription ?? "");
   const [canonicalUrl, setCanonicalUrl] = useState(product?.canonicalUrl ?? "");
+
+  useEffect(() => {
+    if (product?.version) {
+      setCurrentVersion(product.version);
+    }
+  }, [product?.version]);
 
   // Variante inicial (no modo create) ou form de variante (no modo edit)
   const [variantDraft, setVariantDraft] = useState<VariantDraftState>(EMPTY_VARIANT_DRAFT);
@@ -276,7 +283,7 @@ export function AdminProductEditor({
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
         body: JSON.stringify({
-          expectedVersion: product.version,
+          expectedVersion: currentVersion,
           categoryId,
           brandId: brandId || null,
           name: name.trim(),
@@ -310,6 +317,7 @@ export function AdminProductEditor({
 
       if (payload.product) {
         setStatus(payload.product.status);
+        setCurrentVersion(payload.product.version);
       }
       setFeedback({
         type: "success",
@@ -624,7 +632,7 @@ export function AdminProductEditor({
             <p className="text-xs text-slate-500">
               {mode === "create"
                 ? "Preencha informações principais e variante inicial para liberar a galeria."
-                : `Versão v${product?.version ?? 1} · /produto/${product?.slug}`}
+                : `Versão v${currentVersion} · /produto/${product?.slug}`}
             </p>
           </div>
         </div>

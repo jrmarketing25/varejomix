@@ -172,6 +172,7 @@ export function AdminInventoryManager({
       setLocCode("");
       setLocName("");
       setLocPostalCode("");
+      setLocDefault(false);
       setShowLocationForm(false);
       setFeedback({
         type: "success",

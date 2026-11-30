@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Heart, Menu, Search, ShoppingCart, User, X } from "lucide-react";
 import { BRAND_ASSETS, HOME_ASSETS } from "@/config/home-assets";
 import { Container } from "@/components/ui/Container";
@@ -21,6 +22,7 @@ const NOTICE_MESSAGES: Record<Exclude<HeaderNotice, null>, string> = {
 };
 
 export function SiteHeader() {
+  const router = useRouter();
   const [query, setQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeNotice, setActiveNotice] = useState<HeaderNotice>(null);
@@ -45,7 +47,10 @@ export function SiteHeader() {
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setActiveNotice("search");
+    const trimmed = query.trim();
+    setMobileMenuOpen(false);
+    setActiveNotice(null);
+    router.push(trimmed ? `/produtos?q=${encodeURIComponent(trimmed)}` : "/produtos");
   };
 
   const departmentLinks = HOME_ASSETS.categorias.filter(

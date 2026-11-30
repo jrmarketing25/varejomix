@@ -54,7 +54,7 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: "Gestão de catálogo, SKUs, preços e publicação na vitrine.",
     icon: "products",
     allowedRoles: ["admin", "catalog"],
-    phase: "planned",
+    phase: "active",
   },
   {
     href: "/admin/categorias",
@@ -63,7 +63,7 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: "Hierarquia de departamentos, ordenação e status ativo.",
     icon: "categories",
     allowedRoles: ["admin", "catalog"],
-    phase: "planned",
+    phase: "active",
   },
   {
     href: "/admin/marcas",
@@ -72,7 +72,7 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: "Cadastro e ativação de marcas associadas ao catálogo.",
     icon: "brands",
     allowedRoles: ["admin", "catalog"],
-    phase: "planned",
+    phase: "active",
   },
   {
     href: "/admin/estoque",
@@ -81,7 +81,7 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: "Saldos por depósito, ledger append-only e reservas transacionais.",
     icon: "inventory",
     allowedRoles: ["admin", "expedition"],
-    phase: "planned",
+    phase: "active",
   },
   {
     href: "/admin/pedidos",

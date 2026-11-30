@@ -1,12 +1,16 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Boxes,
   Database,
+  FileEdit,
   FolderTree,
   Package,
   PackageCheck,
+  Plus,
   ShieldCheck,
   Tag,
+  TrendingDown,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -25,9 +29,11 @@ export const dynamic = "force-dynamic";
 const CARD_ICONS: Record<DashboardMetricCardData["key"], typeof Package> = {
   total_products: Package,
   published_products: PackageCheck,
+  draft_products: FileEdit,
   active_categories: FolderTree,
   active_brands: Tag,
-  out_of_stock_products: AlertTriangle,
+  low_stock_variants: TrendingDown,
+  out_of_stock_variants: AlertTriangle,
 };
 
 export default async function AdminDashboardPage() {
@@ -37,23 +43,25 @@ export default async function AdminDashboardPage() {
     (item) => item.href !== "/admin",
   );
   const capabilities = getRoleCapabilities(admin.role);
+  const canWriteCatalog = admin.role === "admin" || admin.role === "catalog";
+  const canAccessInventory = admin.role === "admin" || admin.role === "expedition";
 
   return (
     <div className="space-y-6">
-      {/* Banner de estado real */}
+      {/* Banner de estado real + Atalhos rápidos */}
       <section className="rounded-[14px] border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 rounded-full border border-[#6A00FF]/20 bg-[#6A00FF]/8 px-3 py-1 text-xs font-semibold text-[#6A00FF]">
               <Database className="h-3.5 w-3.5" aria-hidden="true" />
-              Conectado ao PostgreSQL real (HospedeAqui)
+              Operação em tempo real no PostgreSQL (HospedeAqui)
             </div>
             <h2 className="font-display text-lg font-bold text-[#0B0F2D] sm:text-xl">
-              Resumo Real do Catálogo
+              Painel Operacional do Catálogo &amp; Estoque
             </h2>
             <p className="text-sm text-slate-600">
-              Todos os números abaixo refletem o estado real do banco neste momento. Sem
-              métricas simuladas de receita, pedidos ou clientes.
+              Indicadores e movimentações abaixo refletem exclusivamente registros reais do
+              banco neste instante.
             </p>
           </div>
 
@@ -68,49 +76,94 @@ export default async function AdminDashboardPage() {
             </p>
           </div>
         </div>
+
+        {(canWriteCatalog || canAccessInventory) && (
+          <div className="mt-5 flex flex-wrap gap-2.5 border-t border-slate-100 pt-4">
+            {canWriteCatalog && (
+              <>
+                <Link
+                  href="/admin/produtos/novo"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#6A00FF] px-3.5 text-xs font-semibold text-white transition hover:bg-[#5800D6]"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Novo produto</span>
+                </Link>
+                <Link
+                  href="/admin/categorias"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <FolderTree className="h-3.5 w-3.5 text-[#6A00FF]" aria-hidden="true" />
+                  <span>Gerenciar categorias</span>
+                </Link>
+                <Link
+                  href="/admin/marcas"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Tag className="h-3.5 w-3.5 text-[#6A00FF]" aria-hidden="true" />
+                  <span>Gerenciar marcas</span>
+                </Link>
+              </>
+            )}
+            {canAccessInventory && (
+              <Link
+                href="/admin/estoque"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Boxes className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                <span>Movimentar estoque</span>
+              </Link>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Cards de Indicadores Reais */}
       <section aria-label="Indicadores do catálogo">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
           {dashboard.cards.map((card) => {
             const Icon = CARD_ICONS[card.key];
             const isOk = card.status === "ok";
             const isRequiresServerCreds =
               card.status === "requires_server_credentials";
+            const isAlertCard =
+              (card.key === "low_stock_variants" || card.key === "out_of_stock_variants") &&
+              isOk &&
+              (card.value ?? 0) > 0;
 
             return (
               <article
                 key={card.key}
-                className="flex flex-col justify-between rounded-[14px] border border-slate-200 bg-white p-5 shadow-xs"
+                className="flex flex-col justify-between rounded-[14px] border border-slate-200 bg-white p-4 shadow-xs"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                    <span className="text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
                       {card.label}
                     </span>
                     <span
-                      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg ${
-                        isOk
-                          ? "bg-[#6A00FF]/10 text-[#6A00FF]"
-                          : isRequiresServerCreds
-                            ? "bg-[#FF7A00]/12 text-[#FF7A00]"
-                            : "bg-rose-50 text-rose-600"
+                      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                        isAlertCard
+                          ? "bg-amber-100 text-amber-700"
+                          : isOk
+                            ? "bg-[#6A00FF]/10 text-[#6A00FF]"
+                            : isRequiresServerCreds
+                              ? "bg-[#FF7A00]/12 text-[#FF7A00]"
+                              : "bg-rose-50 text-rose-600"
                       }`}
                     >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   </div>
 
-                  <p className="mt-3 font-display text-3xl font-bold text-[#0B0F2D]">
+                  <p className="mt-2.5 font-display text-2xl font-bold text-[#0B0F2D]">
                     {isOk ? card.value : "—"}
                   </p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
                     {card.note}
                   </p>
                 </div>
 
-                <p className="mt-4 border-t border-slate-100 pt-2.5 font-mono text-[11px] text-slate-500">
+                <p className="mt-3 truncate border-t border-slate-100 pt-2 font-mono text-[10px] text-slate-400">
                   {card.source}
                 </p>
               </article>
@@ -122,18 +175,128 @@ export default async function AdminDashboardPage() {
       {!dashboard.privilegedQueriesEnabled ? (
         <section className="rounded-[14px] border border-[#FF7A00]/35 bg-[#FF7A00]/8 p-5 text-sm text-[#0B0F2D]">
           <p className="font-semibold">
-            Consultas internas privilegiadas ainda desabilitadas neste ambiente local
+            Consultas internas privilegiadas desabilitadas neste ambiente
           </p>
           <p className="mt-1 text-slate-700">
-            Os indicadores de rascunhos/arquivados e{" "}
+            Rascunhos e{" "}
             <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-xs">
               public.inventory_balances
             </code>{" "}
-            permanecem ocultos até a habilitação controlada de credencial interna
-            server-only (nunca exposta ao navegador).
+            exigem credencial server-only ativa.
           </p>
         </section>
       ) : null}
+
+      {/* Produtos atualizados recentemente & Movimentações recentes */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-[14px] border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-[#0B0F2D]">
+              Produtos Atualizados Recentemente
+            </h2>
+            {canWriteCatalog && (
+              <Link
+                href="/admin/produtos"
+                className="text-xs font-semibold text-[#6A00FF] hover:underline"
+              >
+                Ver todos
+              </Link>
+            )}
+          </div>
+
+          {dashboard.recentProducts.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">
+              Nenhum produto cadastrado até o momento.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-slate-100 text-xs">
+              {dashboard.recentProducts.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    {canWriteCatalog ? (
+                      <Link
+                        href={`/admin/produtos/${item.id}/editar`}
+                        className="font-semibold text-slate-900 hover:text-[#6A00FF] truncate block"
+                      >
+                        {item.name}
+                      </Link>
+                    ) : (
+                      <p className="font-semibold text-slate-900 truncate">{item.name}</p>
+                    )}
+                    <p className="font-mono text-[11px] text-slate-500">/{item.slug}</p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 font-semibold ${
+                      item.status === "published"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : item.status === "archived"
+                          ? "bg-slate-200 text-slate-700"
+                          : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {item.status === "published"
+                      ? "Publicado"
+                      : item.status === "archived"
+                        ? "Arquivado"
+                        : "Rascunho"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="rounded-[14px] border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-[#0B0F2D]">
+              Movimentações Recentes de Estoque
+            </h2>
+            {canAccessInventory && (
+              <Link
+                href="/admin/estoque"
+                className="text-xs font-semibold text-[#6A00FF] hover:underline"
+              >
+                Abrir estoque
+              </Link>
+            )}
+          </div>
+
+          {dashboard.recentMovements.length === 0 ? (
+            <p className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">
+              Nenhuma movimentação registrada no ledger de estoque.
+            </p>
+          ) : (
+            <ul className="mt-3 divide-y divide-slate-100 text-xs">
+              {dashboard.recentMovements.map((mov) => (
+                <li
+                  key={mov.id}
+                  className="flex items-center justify-between gap-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-slate-900 truncate">
+                      <span className="font-mono text-[#6A00FF]">{mov.sku}</span> ·{" "}
+                      {mov.productName}
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {mov.locationCode} · {mov.reason}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 font-mono font-bold ${
+                      mov.quantityDelta > 0 ? "text-emerald-700" : "text-red-700"
+                    }`}
+                  >
+                    {mov.quantityDelta > 0 ? `+${mov.quantityDelta}` : mov.quantityDelta}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
 
       {/* Painel RBAC + Módulos */}
       <div className="grid gap-6 lg:grid-cols-3">
@@ -165,8 +328,8 @@ export default async function AdminDashboardPage() {
             Módulos Liberados para o seu Perfil
           </h2>
           <p className="mt-1 text-xs text-slate-600">
-            Estrutura de rotas protegida por sessão verificada e verificação RBAC em
-            cada página.
+            Navegação administrativa protegida por sessão verificada e verificação RBAC em
+            cada rota.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {permittedNav.map((item) => (
@@ -176,9 +339,16 @@ export default async function AdminDashboardPage() {
                 className="group flex items-center justify-between rounded-[10px] border border-slate-200 bg-[#F5F6FA]/70 px-4 py-3 transition-colors hover:border-[#6A00FF]/40 hover:bg-white focus-visible:outline-2 focus-visible:outline-[#6A00FF]"
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-[#0B0F2D] group-hover:text-[#6A00FF]">
-                    {item.label}
-                  </p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold text-[#0B0F2D] group-hover:text-[#6A00FF]">
+                      {item.label}
+                    </p>
+                    {item.phase === "planned" && (
+                      <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                        Em breve
+                      </span>
+                    )}
+                  </div>
                   <p className="truncate text-xs text-slate-500">{item.description}</p>
                 </div>
                 <ArrowRight

@@ -43,14 +43,34 @@ function matchesMagicBytes(bytes: Uint8Array, mime: AllowedCatalogImageMime): bo
   }
 
   if (mime === "image/webp") {
-    const riff = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
-    const webp = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+    const riff = String.fromCharCode(
+      bytes[0] ?? 0,
+      bytes[1] ?? 0,
+      bytes[2] ?? 0,
+      bytes[3] ?? 0,
+    );
+    const webp = String.fromCharCode(
+      bytes[8] ?? 0,
+      bytes[9] ?? 0,
+      bytes[10] ?? 0,
+      bytes[11] ?? 0,
+    );
     return riff === "RIFF" && webp === "WEBP";
   }
 
   if (mime === "image/avif") {
-    const ftyp = String.fromCharCode(bytes[4], bytes[5], bytes[6], bytes[7]);
-    const brand = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+    const ftyp = String.fromCharCode(
+      bytes[4] ?? 0,
+      bytes[5] ?? 0,
+      bytes[6] ?? 0,
+      bytes[7] ?? 0,
+    );
+    const brand = String.fromCharCode(
+      bytes[8] ?? 0,
+      bytes[9] ?? 0,
+      bytes[10] ?? 0,
+      bytes[11] ?? 0,
+    );
     return ftyp === "ftyp" && (brand === "avif" || brand === "avis" || brand === "mif1");
   }
 
@@ -156,7 +176,13 @@ export async function uploadCatalogMediaFile(input: {
 export async function removeCatalogMediaObjects(paths: string[]): Promise<void> {
   const cleanPaths = paths
     .map((p) => p.trim().replace(/^\/+/, "").replace(/^catalog-media\//, ""))
-    .filter((p) => p.length > 0 && !p.startsWith("http") && !p.startsWith("assets/"));
+    .filter(
+      (p) =>
+        p.length > 0 &&
+        !p.includes("..") &&
+        !p.startsWith("http") &&
+        !p.startsWith("assets/"),
+    );
 
   if (cleanPaths.length === 0) {
     return;

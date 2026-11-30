@@ -362,10 +362,35 @@ export async function updateAdminCategory(input: {
     return { ok: false, status: 400, message: "Nenhuma alteração informada." };
   }
 
-  const { error: updateError } = await adminClient
+  let { error: updateError } = await adminClient
     .from("categories")
     .update(patch)
     .eq("id", input.categoryId);
+
+  if (updateError) {
+    const mapped = formatCatalogDbError(updateError, "Não foi possível atualizar a categoria.");
+    const hasNonNull0008Field =
+      (input.data.iconName !== undefined && input.data.iconName !== null) ||
+      (input.data.seoTitle !== undefined && input.data.seoTitle !== null) ||
+      (input.data.seoDescription !== undefined && input.data.seoDescription !== null);
+
+    if (mapped.code === "migration_0008_required" && !hasNonNull0008Field) {
+      const basePatch = { ...patch };
+      delete basePatch.icon_name;
+      delete basePatch.seo_title;
+      delete basePatch.seo_description;
+
+      if (Object.keys(basePatch).length === 0) {
+        return { ok: false, status: 400, message: "Nenhuma alteração informada." };
+      }
+
+      const retryRes = await adminClient
+        .from("categories")
+        .update(basePatch)
+        .eq("id", input.categoryId);
+      updateError = retryRes.error;
+    }
+  }
 
   if (updateError) {
     const mapped = formatCatalogDbError(updateError, "Não foi possível atualizar a categoria.");

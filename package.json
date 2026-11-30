@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "check:supabase": "node scripts/check-supabase.mjs",
+    "verify:remote": "node scripts/verify-remote-hospedeaqui.mjs",
     "validate:sql": "node scripts/validate-sql.mjs"
   },
   "dependencies": {

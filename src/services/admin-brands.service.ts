@@ -238,10 +238,37 @@ export async function updateAdminBrand(input: {
     return { ok: false, status: 400, message: "Nenhuma alteração informada." };
   }
 
-  const { error: updateError } = await adminClient
+  let { error: updateError } = await adminClient
     .from("brands")
     .update(patch)
     .eq("id", input.brandId);
+
+  if (updateError) {
+    const mapped = formatCatalogDbError(updateError, "Não foi possível atualizar a marca.");
+    const hasNonNull0008Field =
+      (input.data.description !== undefined && input.data.description !== null) ||
+      (input.data.websiteUrl !== undefined && input.data.websiteUrl !== null) ||
+      (input.data.seoTitle !== undefined && input.data.seoTitle !== null) ||
+      (input.data.seoDescription !== undefined && input.data.seoDescription !== null);
+
+    if (mapped.code === "migration_0008_required" && !hasNonNull0008Field) {
+      const basePatch = { ...patch };
+      delete basePatch.description;
+      delete basePatch.website_url;
+      delete basePatch.seo_title;
+      delete basePatch.seo_description;
+
+      if (Object.keys(basePatch).length === 0) {
+        return { ok: false, status: 400, message: "Nenhuma alteração informada." };
+      }
+
+      const retryRes = await adminClient
+        .from("brands")
+        .update(basePatch)
+        .eq("id", input.brandId);
+      updateError = retryRes.error;
+    }
+  }
 
   if (updateError) {
     const mapped = formatCatalogDbError(updateError, "Não foi possível atualizar a marca.");

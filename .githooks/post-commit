@@ -1,11 +1,17 @@
 #!/bin/sh
+set -e
 
-# Push automático desativado nesta etapa: o envio para o GitHub deve ser explícito/manual.
+if [ "${GIT_NO_AUTO_PUSH:-0}" = "1" ]; then
+  echo "[post-commit] Push automático ignorado via GIT_NO_AUTO_PUSH=1."
+  exit 0
+fi
+
 if git remote get-url origin >/dev/null 2>&1; then
   CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
   if [ -n "$CURRENT_BRANCH" ] && [ "$CURRENT_BRANCH" != "HEAD" ]; then
-    echo "[post-commit] Commit registrado localmente na branch $CURRENT_BRANCH."
-    echo "[post-commit] Push manual explícito: git push -u origin $CURRENT_BRANCH"
+    echo "[post-commit] Enviando commit automaticamente para origin/$CURRENT_BRANCH..."
+    git push -u origin "$CURRENT_BRANCH"
+    echo "[post-commit] Sincronizado com GitHub (origin/$CURRENT_BRANCH)."
   fi
 fi
 

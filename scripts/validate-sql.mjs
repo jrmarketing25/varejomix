@@ -40,6 +40,9 @@ const EXPECTED_SERVER_ONLY_PUBLIC_FUNCTIONS = [
   "public.admin_mark_bootstrap_compensation_failed",
   "public.admin_create_operator_link",
   "public.admin_update_operator",
+  "public.admin_create_inventory_location",
+  "public.admin_stock_entry",
+  "public.admin_stock_adjustment",
 ];
 
 function stripSqlComments(sql) {
